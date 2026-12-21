@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <code>Status: etapa de estrutura e proposta — ainda sem código do contrato; só testnet.</code>
+  <code>Status: Start Kit instalado e testes passando — ainda sem código do contrato DealBond; só testnet.</code>
 </p>
 
 <p align="center">
@@ -83,22 +83,36 @@ dado pessoal on-chain, só hashes e valores.
 
 ## Estado atual
 
-🚧 **Etapa de estrutura e proposta — ainda sem código do contrato.**
+🚧 **Start Kit instalado e testes passando — ainda sem código do contrato DealBond.**
 
 - Repositório criado em 21 de dezembro de 2026, com esta estrutura de
   documentação desde o primeiro dia.
 - A proposta de construção [DB-001](docs/requests/DB-001-build-dealbond.md)
   registra o escopo e as decisões fechadas em 21 de dezembro de 2026.
+- NearX Start Kit instalado em `start-kit/` em 21 de dezembro de 2026;
+  os testes de contrato, unitários e Playwright passam
+  ([mudança 0006](docs/changes/0006-start-kit-installed-and-tests-green.md)).
 - Próximo passo: construir o contrato mínimo com as duas travas e a tela
   do acordo, mirando uma demo ponta a ponta em 22 de dezembro de 2026.
 
 ## Como rodar
 
-Ainda não há nada para rodar. Quando a demo chegar, esta seção trará os
-comandos exatos (instalar, testar, demo local) verificados de um clone
-limpo. Base planejada: NearX Start Kit, passkey no navegador (sem frase
-semente) e relayer com taxa patrocinada, com a demo funcionando também
-sem o relayer como reserva.
+A demo do DealBond ainda não está ligada. A base do Start Kit em
+`start-kit/` já roda suas próprias verificações:
+
+```bash
+cd start-kit
+pnpm install
+cargo test --workspace   # testes do contrato
+pnpm test:unit           # testes unitários (precisa do .env copiado de .env.example)
+pnpm test:integration    # Playwright
+```
+
+Os comandos completos da demo (instalar, testar, demo local) entram aqui
+quando a tela do acordo estiver ligada, verificados de um clone limpo.
+Base planejada: NearX Start Kit, passkey no navegador (sem frase semente)
+e relayer com taxa patrocinada, com a demo funcionando também sem o
+relayer como reserva.
 
 ## Estrutura do repositório
 
@@ -109,6 +123,7 @@ sem o relayer como reserva.
 ├── AGENTS.md               Papéis e regras para agentes
 ├── .assistant/             Ponteiro para o esquema de coordenação
 ├── LICENSE                 MIT
+├── start-kit/              Base do NearX Start Kit (app SvelteKit + contrato Soroban)
 └── docs/
     ├── README.md           Como funciona o controle do projeto
     ├── requests/           Propostas numeradas (DB-001, DB-002, ...)

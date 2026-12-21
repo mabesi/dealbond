@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <code>Status: structure and proposal stage — no contract code yet; testnet only.</code>
+  <code>Status: Start Kit installed and tests green — no DealBond contract code yet; testnet only.</code>
 </p>
 
 <p align="center">
@@ -83,22 +83,35 @@ on-chain, only hashes and amounts.
 
 ## Current status
 
-🚧 **Structure and proposal stage — no contract code yet.**
+🚧 **Start Kit installed and tests green — no DealBond contract code yet.**
 
 - Repository created on December 21, 2026, with this documentation
   structure from day one.
 - Build proposal [DB-001](docs/requests/DB-001-build-dealbond.md)
   records the scope and the decisions closed on December 21, 2026.
+- NearX Start Kit installed under `start-kit/` on December 21, 2026;
+  its contract, unit and Playwright tests pass
+  ([change 0006](docs/changes/0006-start-kit-installed-and-tests-green.md)).
 - Next step: build the minimum contract with the two locks and the deal
   screen, aiming for an end-to-end demo on December 22, 2026.
 
 ## Running it
 
-There is nothing to run yet. Once the demo lands, this section will carry
-the exact commands (install, test, local demo) verified from a clean
-clone. Planned base: NearX Start Kit, browser passkey (no seed phrase)
-and a sponsored-fee relayer, with the demo also working without the
-relayer as a fallback.
+The DealBond demo is not wired yet. The Start Kit base in `start-kit/`
+already runs its own checks:
+
+```bash
+cd start-kit
+pnpm install
+cargo test --workspace   # contract tests
+pnpm test:unit           # unit tests (needs .env copied from .env.example)
+pnpm test:integration    # Playwright
+```
+
+The full demo commands (install, test, local demo) will land here once
+the deal screen is wired, verified from a clean clone. Planned base:
+NearX Start Kit, browser passkey (no seed phrase) and a sponsored-fee
+relayer, with the demo also working without the relayer as a fallback.
 
 ## Repository structure
 
@@ -109,6 +122,7 @@ relayer as a fallback.
 ├── AGENTS.md               Roles and rules for agents
 ├── .assistant/             Pointer to the coordination scheme
 ├── LICENSE                 MIT
+├── start-kit/              NearX Start Kit base (SvelteKit app + Soroban contract)
 └── docs/
     ├── README.md           How project control works here
     ├── requests/           Numbered proposals (DB-001, DB-002, ...)

@@ -8,7 +8,9 @@
 ## Claims
 
 - 2026-12-21 — Build order step 1 (clone the Start Kit, install, run
-  its tests until green). Claimed by the implementation agent.
+  its tests until green). Claimed and completed by the implementation
+  agent; see
+  [`docs/changes/0006-start-kit-installed-and-tests-green.md`](../changes/0006-start-kit-installed-and-tests-green.md).
 
 ## What
 
