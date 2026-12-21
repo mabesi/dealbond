@@ -7,6 +7,7 @@
     import Wallet from '@lucide/svelte/icons/wallet';
 
     import type {
+        RealConversationEvent,
         RealNegotiationStatus,
         RealNegotiationView,
     } from '#lib/dealbond/real.js';
@@ -167,6 +168,33 @@
         }
     }
 
+    function eventActor(event: RealConversationEvent): string {
+        if (event.by === 'buyer') return `Buyer assistant · ${event.assistantName ?? ''}`;
+        if (event.by === 'store') return `Store assistant · ${event.assistantName ?? ''}`;
+        if (event.by === 'owner') return 'Owner';
+        return 'DealBond';
+    }
+
+    function eventText(event: RealConversationEvent): string {
+        const price = event.priceXlm !== null ? `${event.priceXlm.toFixed(2)} XLM` : '';
+        const deadline =
+            event.deadlineSeconds !== null
+                ? ` with a delivery deadline of ${formatDuration(event.deadlineSeconds)}`
+                : '';
+        switch (event.kind) {
+            case 'proposal':
+                return `Proposes ${price}${deadline}.`;
+            case 'proposal_refused':
+                return `Proposed ${price}${deadline} — refused by rule${event.code ? ` (${event.code})` : ''}. ${event.message ?? ''}`;
+            case 'accepted':
+                return `Accepted ${price}${deadline}. Deal agreed — waiting for the owner to approve.`;
+            case 'accept_refused':
+                return `Tried to accept ${price}${deadline} — refused${event.code ? ` (${event.code})` : ''}. ${event.message ?? ''}`;
+            default:
+                return event.message ?? '';
+        }
+    }
+
     function eventLine(n: RealNegotiationView): string | null {
         if (n.status === 'negotiating') {
             if (!n.storeName) return 'Waiting for the store assistant to join with its rules…';
@@ -199,7 +227,7 @@
                 Waiting for real assistants to start a negotiation…
             </p>
             <p class="mx-auto mt-2 max-w-xl text-sm text-stone-500">
-                Generate one buyer key and one store key above, deliver each key through the
+                Generate one buyer key and one store key in the Assistant keys tab, deliver each key through the
                 assistant's secure path, and have the buyer assistant open a negotiation through
                 the assistant API. This page polls the API and shows the conversation live.
             </p>
@@ -264,27 +292,36 @@
                 </div>
 
                 <div class="mt-4 space-y-3">
-                    {#each n.proposals as proposal (proposal.id)}
-                        <div class="flex {proposal.by === 'buyer' ? 'justify-end' : 'justify-start'}">
+                    {#each n.conversation as event (event.id)}
+                        <div
+                            class="flex {event.by === 'buyer'
+                                ? 'justify-end'
+                                : event.by === 'store'
+                                  ? 'justify-start'
+                                  : 'justify-center'}"
+                        >
                             <div
-                                class="max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed {proposal.by ===
+                                class="max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed {event.by ===
                                 'buyer'
                                     ? 'bg-[#1F1A17] text-stone-50'
-                                    : 'bg-[#F7EEDC] text-stone-900'}"
+                                    : event.by === 'store'
+                                      ? 'bg-[#F7EEDC] text-stone-900'
+                                      : 'border border-stone-200 bg-stone-50 text-stone-700'} {event.kind ===
+                                    'proposal_refused' || event.kind === 'accept_refused'
+                                    ? 'border border-red-300/60'
+                                    : ''}"
                             >
                                 <span
-                                    class="mb-1 block text-[10px] font-bold uppercase tracking-wider {proposal.by ===
+                                    class="mb-1 block text-[10px] font-bold uppercase tracking-wider {event.by ===
                                     'buyer'
                                         ? 'text-[#F2B84B]'
-                                        : 'text-[#B3141F]'}"
+                                        : event.by === 'store'
+                                          ? 'text-[#B3141F]'
+                                          : 'text-stone-500'}"
                                 >
-                                    {proposal.by === 'buyer' ? 'Buyer assistant' : 'Store assistant'} · {proposal.assistantName}
+                                    {eventActor(event)}
                                 </span>
-                                Proposes <strong>{proposal.priceXlm.toFixed(2)} XLM</strong> with a delivery
-                                deadline of <strong>{formatDuration(proposal.deadlineSeconds)}</strong>
-                                {#if proposal.id === n.acceptedProposalId}
-                                    <span class="mt-1 block text-xs font-bold">✓ Accepted by the other side</span>
-                                {/if}
+                                {eventText(event)}
                             </div>
                         </div>
                     {/each}

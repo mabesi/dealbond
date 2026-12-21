@@ -126,7 +126,7 @@
                 Create one entry per real assistant and generate its connection key. The key is
                 shown once: deliver it through the secure path the assistant indicates, never
                 through chat. A key identifies the assistant for the API; it never authorizes
-                payment — locking funds still needs your approval below.
+                payment — locking funds still needs your approval in the Negotiation tab.
             </p>
         </div>
         <span

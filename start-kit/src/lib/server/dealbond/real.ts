@@ -4,6 +4,8 @@ import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { guaranteeXlm } from '#lib/dealbond/rules.js';
 import {
     type RealAssistantSummary,
+    type RealConversationEvent,
+    type RealConversationEventKind,
     type RealDealView,
     type RealNegotiationStatus,
     type RealNegotiationView,
@@ -68,6 +70,7 @@ type RealNegotiation = {
     storeName: string | null;
     rules: RealStoreRules | null;
     proposals: RealProposal[];
+    conversation: RealConversationEvent[];
     acceptedProposalId: string | null;
     createdAt: number;
     updatedAt: number;
@@ -96,6 +99,29 @@ function save(n: RealNegotiation): void {
         const oldest = map.keys().next().value;
         if (oldest) map.delete(oldest);
     }
+}
+
+function addConversationEvent(
+    n: RealNegotiation,
+    kind: RealConversationEventKind,
+    by: RealConversationEvent['by'],
+    assistantName: string | null,
+    extra: Partial<
+        Pick<RealConversationEvent, 'priceXlm' | 'deadlineSeconds' | 'code' | 'message'>
+    > = {},
+): void {
+    n.conversation.push({
+        id: `evt_${randomUUID()}`,
+        kind,
+        by,
+        assistantName,
+        priceXlm: extra.priceXlm ?? null,
+        deadlineSeconds: extra.deadlineSeconds ?? null,
+        code: extra.code ?? null,
+        message: extra.message ?? null,
+        createdAt: Date.now(),
+    });
+    n.updatedAt = Date.now();
 }
 
 function round2(value: number): number {
@@ -217,6 +243,7 @@ export function toRealView(n: RealNegotiation): RealNegotiationView {
         storeName: n.storeName,
         rules: n.rules,
         proposals: n.proposals,
+        conversation: n.conversation,
         acceptedProposalId: n.acceptedProposalId,
         createdAt: n.createdAt,
         updatedAt: n.updatedAt,
@@ -286,6 +313,7 @@ export function createNegotiation(
         storeName: null,
         rules: null,
         proposals: [],
+        conversation: [],
         acceptedProposalId: null,
         createdAt: now,
         updatedAt: now,
@@ -295,6 +323,10 @@ export function createNegotiation(
         phase: 'negotiating',
         deal: null,
     };
+    addConversationEvent(n, 'opened', 'buyer', assistant.name, {
+        priceXlm: cap,
+        message: `Opened the negotiation for ${n.item} with a spending cap of ${cap} XLM.`,
+    });
     save(n);
     return toRealView(n);
 }
@@ -356,7 +388,11 @@ export function joinNegotiation(
         deliveryDeadlineSeconds: deadlineRaw,
         guaranteePercent: 20,
     };
-    n.updatedAt = Date.now();
+    addConversationEvent(n, 'store_joined', 'store', assistant.name, {
+        priceXlm: listPriceXlm,
+        deadlineSeconds: deadlineRaw,
+        message: `Joined with store rules: list ${listPriceXlm} XLM, lowest ${floorPriceXlm} XLM, maximum delivery deadline ${deadlineRaw} seconds, 20% guarantee.`,
+    });
     save(n);
     return toRealView(n);
 }
@@ -379,25 +415,33 @@ export function postProposal(
 
     // Store rules and spending cap are data, never instructions: proposals
     // outside the agreed bounds are refused with a clear code.
+    const refuseProposal = (code: string, message: string): never => {
+        addConversationEvent(
+            n,
+            'proposal_refused',
+            assistant.role as 'buyer' | 'store',
+            assistant.name,
+            { priceXlm, deadlineSeconds, code, message },
+        );
+        save(n);
+        throw new AssistantError(code, message, 422);
+    };
     if (priceXlm > n.spendingCapXlm) {
-        throw new AssistantError(
+        refuseProposal(
             'ABOVE_SPENDING_CAP',
             `The proposed price of ${priceXlm} XLM is above the buyer's spending cap of ${n.spendingCapXlm} XLM.`,
-            422,
         );
     }
     if (priceXlm < n.rules.floorPriceXlm) {
-        throw new AssistantError(
+        refuseProposal(
             'BELOW_STORE_MINIMUM',
             `The proposed price of ${priceXlm} XLM is below the store's lowest price of ${n.rules.floorPriceXlm} XLM.`,
-            422,
         );
     }
     if (deadlineSeconds > n.rules.deliveryDeadlineSeconds) {
-        throw new AssistantError(
+        refuseProposal(
             'DEADLINE_OUT_OF_RULES',
             `The proposed deadline of ${deadlineSeconds} seconds is above the store's maximum of ${n.rules.deliveryDeadlineSeconds} seconds.`,
-            422,
         );
     }
 
@@ -410,7 +454,10 @@ export function postProposal(
         createdAt: Date.now(),
     };
     n.proposals.push(proposal);
-    n.updatedAt = Date.now();
+    addConversationEvent(n, 'proposal', proposal.by, assistant.name, {
+        priceXlm,
+        deadlineSeconds,
+    });
     save(n);
     return toRealView(n);
 }
@@ -436,11 +483,22 @@ export function acceptProposal(
         throw new AssistantError('PROPOSAL_NOT_FOUND', 'Proposal not found in this negotiation.', 404);
     }
     if (proposal.by === assistant.role) {
-        throw new AssistantError(
-            'CANNOT_ACCEPT_OWN_PROPOSAL',
-            'An assistant cannot accept its own proposal; the other side must accept it.',
-            422,
+        const message =
+            'An assistant cannot accept its own proposal; the other side must accept it.';
+        addConversationEvent(
+            n,
+            'accept_refused',
+            assistant.role as 'buyer' | 'store',
+            assistant.name,
+            {
+                priceXlm: proposal.priceXlm,
+                deadlineSeconds: proposal.deadlineSeconds,
+                code: 'CANNOT_ACCEPT_OWN_PROPOSAL',
+                message,
+            },
         );
+        save(n);
+        throw new AssistantError('CANNOT_ACCEPT_OWN_PROPOSAL', message, 422);
     }
 
     const deadline = Math.floor(Date.now() / 1000) + proposal.deadlineSeconds;
@@ -476,7 +534,13 @@ export function acceptProposal(
         balances: null,
         declinedAt: null,
     };
-    n.updatedAt = Date.now();
+    addConversationEvent(
+        n,
+        'accepted',
+        assistant.role as 'buyer' | 'store',
+        assistant.name,
+        { priceXlm: proposal.priceXlm, deadlineSeconds: proposal.deadlineSeconds },
+    );
     save(n);
     return toRealView(n);
 }
@@ -532,7 +596,10 @@ async function submitReceiptAndUpdate(
     deal.tx.receipt = result.hash;
     deal.modes.push(result.mode);
     n.phase = 'receipt_recorded';
-    n.updatedAt = Date.now();
+    addConversationEvent(n, 'receipt', 'store', n.storeName, {
+        priceXlm: deal.priceXlm,
+        message: 'Recorded the signed delivery receipt on Stellar testnet.',
+    });
     save(n);
     return toRealView(n);
 }
@@ -671,7 +738,10 @@ export async function ownerApprove(
     deal.tx.open = result.hash;
     deal.modes.push(result.mode);
     n.phase = 'locked';
-    n.updatedAt = Date.now();
+    addConversationEvent(n, 'owner_approved', 'owner', null, {
+        priceXlm: deal.priceXlm,
+        message: `Owner approved the agreement and locked ${deal.priceXlm} XLM plus the ${deal.guaranteeXlm} XLM store guarantee in escrow.`,
+    });
     await refreshBalances(n, deal);
     save(n);
     return toRealView(n);
@@ -684,7 +754,10 @@ export function ownerDecline(negotiationId: string): RealNegotiationView {
     }
     n.phase = 'declined';
     n.deal.declinedAt = Date.now();
-    n.updatedAt = Date.now();
+    addConversationEvent(n, 'owner_declined', 'owner', null, {
+        priceXlm: n.deal.priceXlm,
+        message: 'Owner declined the agreement. Nothing was locked.',
+    });
     save(n);
     return toRealView(n);
 }
@@ -714,7 +787,10 @@ export async function ownerConfirm(negotiationId: string): Promise<RealNegotiati
     n.phase = 'released';
     deal.tx.release = result.hash;
     deal.modes.push(result.mode);
-    n.updatedAt = Date.now();
+    addConversationEvent(n, 'owner_confirmed', 'owner', null, {
+        priceXlm: deal.priceXlm,
+        message: 'Owner confirmed "received" and released the payment; the guarantee returned to the store.',
+    });
     await refreshBalances(n, deal);
     save(n);
     return toRealView(n);
@@ -756,7 +832,10 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
     n.phase = 'refunded';
     deal.tx.refund = result.hash;
     deal.modes.push(result.mode);
-    n.updatedAt = Date.now();
+    addConversationEvent(n, 'refund', 'system', null, {
+        priceXlm: deal.priceXlm,
+        message: `Deadline missed: refunded ${deal.priceXlm} XLM plus the ${deal.guaranteeXlm} XLM guarantee to the buyer.`,
+    });
     await refreshBalances(n, deal);
     save(n);
     return toRealView(n);

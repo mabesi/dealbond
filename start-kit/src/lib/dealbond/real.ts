@@ -28,6 +28,37 @@ export type RealProposal = {
     createdAt: number;
 };
 
+export type RealConversationEventKind =
+    | 'opened'
+    | 'store_joined'
+    | 'proposal'
+    | 'proposal_refused'
+    | 'accepted'
+    | 'accept_refused'
+    | 'owner_approved'
+    | 'owner_declined'
+    | 'receipt'
+    | 'owner_confirmed'
+    | 'refund';
+
+/**
+ * One line of the full negotiation conversation shown on the live page.
+ * Every step is recorded in order: opening, store rules, each proposal,
+ * each refusal by rule, acceptance, owner approval/decline, signed
+ * receipt, owner confirmation and refund.
+ */
+export type RealConversationEvent = {
+    id: string;
+    kind: RealConversationEventKind;
+    by: AssistantRole | 'owner' | 'system';
+    assistantName: string | null;
+    priceXlm: number | null;
+    deadlineSeconds: number | null;
+    code: string | null;
+    message: string | null;
+    createdAt: number;
+};
+
 export type RealDealView = {
     priceXlm: number;
     guaranteeXlm: number;
@@ -71,6 +102,7 @@ export type RealNegotiationView = {
     storeName: string | null;
     rules: RealStoreRules | null;
     proposals: RealProposal[];
+    conversation: RealConversationEvent[];
     acceptedProposalId: string | null;
     createdAt: number;
     updatedAt: number;

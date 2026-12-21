@@ -53,6 +53,7 @@
     let ownerApproved = $state(false);
     let activeTab = $state<'intro' | 'demo'>('intro');
     let demoMode = $state<'sim' | 'real'>('sim');
+    let realTab = $state<'keys' | 'negotiation'>('keys');
 
     const explorerTx = 'https://stellar.expert/explorer/testnet/tx';
     const explorerContract = 'https://stellar.expert/explorer/testnet/contract';
@@ -1189,8 +1190,53 @@
             </section>
             </div>
                 {:else}
-                    <AssistantKeys />
-                    <RealDealPanel />
+                    <div
+                        role="tablist"
+                        aria-label="Real assistants"
+                        class="inline-flex rounded-2xl border border-stone-200 bg-white p-1 shadow-sm"
+                    >
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-real-keys"
+                            aria-selected={realTab === 'keys'}
+                            aria-controls="panel-real-keys"
+                            onclick={() => (realTab = 'keys')}
+                            class="rounded-xl px-4 py-2 text-sm font-bold transition {realTab ===
+                            'keys'
+                                ? 'bg-[#1F1A17] text-white'
+                                : 'text-stone-600 hover:bg-stone-50'}"
+                        >
+                            Assistant keys
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tab-real-negotiation"
+                            aria-selected={realTab === 'negotiation'}
+                            aria-controls="panel-real-negotiation"
+                            onclick={() => (realTab = 'negotiation')}
+                            class="rounded-xl px-4 py-2 text-sm font-bold transition {realTab ===
+                            'negotiation'
+                                ? 'bg-[#1F1A17] text-white'
+                                : 'text-stone-600 hover:bg-stone-50'}"
+                        >
+                            Negotiation
+                        </button>
+                    </div>
+                    {#if realTab === 'keys'}
+                        <div id="panel-real-keys" role="tabpanel" aria-labelledby="tab-real-keys">
+                            <AssistantKeys />
+                        </div>
+                    {:else}
+                        <div
+                            id="panel-real-negotiation"
+                            role="tabpanel"
+                            aria-labelledby="tab-real-negotiation"
+                        >
+                            <RealDealPanel />
+                        </div>
+                    {/if}
                 {/if}
             </div>
         {/if}

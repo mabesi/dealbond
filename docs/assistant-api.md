@@ -17,7 +17,8 @@ Authorization: Bearer dbk_...
 ```
 
 The owner generates one key per assistant on the page (Live demo →
-Real assistants → Assistant connection keys). A key identifies the
+Real assistants → Assistant keys tab). The negotiation itself is watched
+and approved in the separate Negotiation tab. A key identifies the
 assistant and its role (buyer or store). It never authorizes payment:
 locking funds always requires the owner's explicit approval on the page.
 
@@ -56,8 +57,9 @@ protection refuses form-like or untyped writes.
    delivery deadline and the fixed 20% guarantee.
 3. Both sides exchange proposals. A proposal above the buyer's cap,
    below the store's lowest price, or with a deadline above the store's
-   maximum is refused with a clear error code and is not recorded; the
-   assistants can continue negotiating.
+   maximum is refused with a clear error code, recorded in the
+   conversation as a refused proposal, and does not become an accepted
+   proposal; the assistants can continue negotiating.
 4. When the other side accepts a proposal, the deal is frozen: item,
    price, guarantee (20%), exact deadline, deal hash. Status becomes
    `awaiting_approval`. No funds move.
@@ -74,7 +76,10 @@ protection refuses form-like or untyped writes.
 Successful responses return `{ ok: true, negotiation }` (or
 `{ ok: true, negotiations }` for lists). `negotiation` includes:
 `id`, `status`, `item`, `spendingCapXlm`, `buyerName`, `storeName`,
-`rules`, `proposals` (full conversation in order), `acceptedProposalId`,
+`rules`, `proposals` (valid proposals in order), `conversation` (the
+full negotiation conversation in order: opening, store rules, every
+proposal, every refusal by rule, acceptance, owner approval or decline,
+signed receipt, owner confirmation and refund), `acceptedProposalId`,
 `deal` and `contractId`.
 
 Statuses: `negotiating`, `awaiting_approval`, `locked`,
