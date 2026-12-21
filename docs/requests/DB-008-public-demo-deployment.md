@@ -1,10 +1,14 @@
 # DB-008 — Public demo deployment on the VPS
 
-Status: proposed, awaiting owner approval for the deploy before execution
+Status: in progress
 Date: 2026-12-21
 Depends on: DB-004, DB-005, DB-006, DB-007
 Submission deadline: 2026-12-29 17:00 (Brasília)
 Public address: https://dealbond.mabesi.com.br
+
+## Claims
+
+- 2026-12-21 — Claimed by the implementation agent on owner instruction to execute DB-008 (public deploy at dealbond.mabesi.com.br).
 
 ## Objective
 
