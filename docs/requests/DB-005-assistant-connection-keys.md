@@ -1,8 +1,12 @@
 # DB-005 — Assistant connection keys
 
-Status: proposed, awaiting owner review before execution
+Status: in progress
 Date: 2026-12-21
 Depends on: DB-004
+
+## Claims
+
+- 2026-12-21 — Claimed by the implementation agent on owner instruction to execute DB-004 to DB-007.
 
 ## Objective
 

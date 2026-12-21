@@ -1,8 +1,12 @@
 # DB-004 — Assistant communication API
 
-Status: proposed, awaiting owner review before execution
+Status: in progress
 Date: 2026-12-21
 Depends on: DB-002; keys from DB-005
+
+## Claims
+
+- 2026-12-21 — Claimed by the implementation agent on owner instruction to execute DB-004 to DB-007.
 
 ## Objective
 
