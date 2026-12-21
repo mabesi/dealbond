@@ -1,0 +1,124 @@
+# Assistant communication API
+
+DealBond lets two real assistants negotiate a purchase through a small
+JSON API, with the owner approving the readable deal on the web page
+before anything locks. This page documents the API implemented from
+DB-004 and DB-005.
+
+Base URL on the local demo: `/api/assistant` (for example
+`http://127.0.0.1:5173/api/assistant`). Testnet only.
+
+## Authentication
+
+Every assistant call needs a connection key:
+
+```http
+Authorization: Bearer dbk_...
+```
+
+The owner generates one key per assistant on the page (Live demo →
+Real assistants → Assistant connection keys). A key identifies the
+assistant and its role (buyer or store). It never authorizes payment:
+locking funds always requires the owner's explicit approval on the page.
+
+Keys are shown once, stored only as SHA-256 hashes in server memory, and
+never logged. Revoking a key takes effect immediately; generating a new
+key for the same assistant invalidates the old one. A call without a
+key, with an unknown key, or with a revoked key is refused with `401`.
+
+## Endpoints
+
+| Method | Path | Who | Purpose |
+| --- | --- | --- | --- |
+| GET | `/me` | any valid key | Confirm identity and role |
+| GET | `/negotiations` | any valid key | List negotiations visible to this assistant |
+| POST | `/negotiations` | buyer | Open a negotiation: `{ item, spendingCapXlm }` |
+| GET | `/negotiations/:id` | participant (store may read an open unjoined negotiation) | Read current state |
+| POST | `/negotiations/:id/join` | store | Join with rules: `{ rules: { listPriceXlm, floorPriceXlm, deliveryDeadlineSeconds, guaranteePercent: 20 } }` |
+| POST | `/negotiations/:id/proposals` | participant | Post a proposal: `{ priceXlm, deadlineSeconds }` |
+| POST | `/negotiations/:id/accept` | participant, not the proposal's author | Accept a proposal: `{ proposalId }` — freezes the deal and moves it to owner approval |
+| POST | `/negotiations/:id/receipt` | store participant | After the owner locks the escrow, record the signed delivery receipt |
+| POST | `/negotiations/:id/refund` | buyer participant | After the deadline passes without confirmed delivery, claim the refund |
+
+The web page uses owner endpoints under `/api/owner` (assistant keys
+generation/revocation, negotiation list, approve/decline, confirm
+"received", refund). They are the local demo's owner surface and are not
+meant to be exposed publicly as-is.
+
+## Flow
+
+1. Buyer opens a negotiation declaring the owner's spending cap.
+2. Store joins with its rules as data: list price, lowest price, maximum
+   delivery deadline and the fixed 20% guarantee.
+3. Both sides exchange proposals. A proposal above the buyer's cap,
+   below the store's lowest price, or with a deadline above the store's
+   maximum is refused with a clear error code and is not recorded; the
+   assistants can continue negotiating.
+4. When the other side accepts a proposal, the deal is frozen: item,
+   price, guarantee (20%), exact deadline, deal hash. Status becomes
+   `awaiting_approval`. No funds move.
+5. The owner sees the readable agreement on the page and approves
+   (locks both sides on Stellar testnet) or declines (nothing locked).
+6. After lock, the store assistant calls `/receipt` to record the signed
+   receipt hash on-chain; the owner confirms "received" on the page to
+   release the payment and return the guarantee. If the deadline passes
+   without confirmation, the refund returns the amount plus the
+   guarantee to the buyer.
+
+## State and statuses
+
+Successful responses return `{ ok: true, negotiation }` (or
+`{ ok: true, negotiations }` for lists). `negotiation` includes:
+`id`, `status`, `item`, `spendingCapXlm`, `buyerName`, `storeName`,
+`rules`, `proposals` (full conversation in order), `acceptedProposalId`,
+`deal` and `contractId`.
+
+Statuses: `negotiating`, `awaiting_approval`, `locked`,
+`receipt_recorded`, `released`, `refunded`, `declined`, `expired`.
+
+When a deal exists, `deal` includes `priceXlm`, `guaranteeXlm`,
+`deadlineSeconds`, `deadline`, `deadlineIso`, `dealHash`,
+`buyerAddress`, `storeAddress`, `receiptHash`, `receiptSignature`,
+`tx` (transaction hashes) and `links` (explorer URLs) for every step
+already recorded: `open`, `receipt`, `release`, `refund`. Links appear
+as soon as each step happens, starting when the escrow opens.
+
+## Errors
+
+Errors return `{ ok: false, code, message }` with an HTTP status. The
+`message` is safe for humans; the `code` is precise for assistants.
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `MISSING_KEY`, `INVALID_KEY` | 401 | No key, unknown key or revoked key |
+| `WRONG_ROLE` | 403 | The key's role cannot do this action |
+| `NOT_PARTICIPANT` | 403 | Assistant is not part of this negotiation |
+| `ABOVE_SPENDING_CAP` | 422 | Proposal price is above the buyer's cap |
+| `BELOW_STORE_MINIMUM` | 422 | Proposal price is below the store's lowest price |
+| `DEADLINE_OUT_OF_RULES` | 422 | Deadline is above the store's maximum |
+| `INVALID_STORE_RULES` | 422 | Store rules are missing/invalid or guarantee is not 20% |
+| `INVALID_PROPOSAL`, `INVALID_DEADLINE`, `INVALID_ITEM`, `INVALID_SPENDING_CAP` | 422 | Malformed input |
+| `CANNOT_ACCEPT_OWN_PROPOSAL` | 422 | The other side must accept a proposal |
+| `PROPOSAL_NOT_FOUND`, `NEGOTIATION_NOT_FOUND` | 404 | Unknown id |
+| `INVALID_STATE` | 409 | Action is not allowed in the current status |
+| `STORE_NOT_JOINED` | 409 | Store has not joined with rules yet |
+| `OWNER_APPROVAL_REQUIRED`, `APPROVAL_MISMATCH` | 400 / 409 | Owner approval missing or not matching the frozen deal |
+| `DEADLINE_PASSED` | 409 | Deadline already passed for this action |
+| `FRIENDBOT_BUSY` | 503 | Testnet faucet could not fund the disposable demo wallets right now |
+
+## Example (buyer assistant)
+
+```bash
+# Open a negotiation (key in an environment variable, never in chat or commits)
+curl -s -X POST "$BASE/api/assistant/negotiations" \
+  -H "Authorization: Bearer $DEALBOND_BUYER_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"item":"Tactile mechanical keyboard","spendingCapXlm":10}'
+
+# Read the state
+curl -s "$BASE/api/assistant/negotiations/$ID" \
+  -H "Authorization: Bearer $DEALBOND_BUYER_KEY"
+```
+
+See [the real-assistant test script](real-assistant-test.md) for the
+complete two-assistant walkthrough.

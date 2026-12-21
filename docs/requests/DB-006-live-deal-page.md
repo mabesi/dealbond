@@ -1,12 +1,12 @@
 # DB-006 — Live deal page for real assistants
 
-Status: in progress
+Status: done
 Date: 2026-12-21
 Depends on: DB-003, DB-004, DB-005
 
 ## Claims
 
-- 2026-12-21 — Claimed by the implementation agent on owner instruction to execute DB-004 to DB-007.
+- 2026-12-21 — Claimed and completed by the implementation agent on owner instruction; see [`docs/changes/0012-live-deal-page-for-real-assistants.md`](../changes/0012-live-deal-page-for-real-assistants.md).
 
 ## Objective
 

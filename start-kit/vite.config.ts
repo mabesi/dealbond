@@ -1,7 +1,7 @@
 import adapter from '@sveltejs/adapter-auto';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     server: {
@@ -9,6 +9,10 @@ export default defineConfig({
             // the generated contract bindings live in a workspace package
             allow: ['./packages'],
         },
+    },
+    test: {
+        // Playwright owns tests/; Vitest owns *.test.ts files under src/.
+        include: ['src/**/*.test.ts'],
     },
     plugins: [
         tailwindcss(),

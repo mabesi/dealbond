@@ -1,12 +1,12 @@
 # DB-005 — Assistant connection keys
 
-Status: in progress
+Status: done
 Date: 2026-12-21
 Depends on: DB-004
 
 ## Claims
 
-- 2026-12-21 — Claimed by the implementation agent on owner instruction to execute DB-004 to DB-007.
+- 2026-12-21 — Claimed and completed by the implementation agent on owner instruction; see [`docs/changes/0011-assistant-connection-keys.md`](../changes/0011-assistant-connection-keys.md).
 
 ## Objective
 

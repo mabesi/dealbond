@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <code>Status: end-to-end testnet demo working — contract tests green; testnet only.</code>
+  <code>Status: testnet demo + real assistants working — contract tests green; testnet only.</code>
 </p>
 
 <p align="center">
@@ -83,7 +83,7 @@ on-chain, only hashes and amounts.
 
 ## Current status
 
-✅ **End-to-end testnet demo working — contract tests green.**
+✅ **Testnet demo and real-assistant flow working — contract tests green.**
 
 - Repository created on December 21, 2026, with this documentation
   structure from day one.
@@ -106,6 +106,20 @@ on-chain, only hashes and amounts.
   `PRIVATE_RELAYER_API_KEY` is set in `start-kit/.env`, and also works
   without the relayer (direct submission from the disposable demo
   wallets).
+- **Real assistants** (DB-004 to DB-007): on the same demo tab the owner
+  can switch to **Real assistants**, generate one connection key per
+  assistant on the page (shown once, revocable, regenerable), and watch
+  two real assistants negotiate through the assistant API live. The
+  owner still approves the readable deal on the page before anything
+  locks; both scenes (delivery confirmed, deadline missed with
+  guarantee), refusal checks, decline and key revocation were verified
+  with real assistants on Stellar testnet. See the
+  [assistant API](docs/assistant-api.md), the
+  [real-assistant test script](docs/real-assistant-test.md) and changes
+  [0010](docs/changes/0010-assistant-communication-api.md),
+  [0011](docs/changes/0011-assistant-connection-keys.md),
+  [0012](docs/changes/0012-live-deal-page-for-real-assistants.md),
+  [0013](docs/changes/0013-real-assistant-test-script.md).
 - The demo uses disposable testnet wallets generated for each
   negotiation; passkey sign-in is not wired into the demo flow yet.
 - Next step: polish, README refresh and clean-clone test on December
@@ -121,6 +135,15 @@ cargo test --workspace   # contract tests
 pnpm test:unit -- --run  # unit tests
 pnpm test:integration    # Playwright (builds and previews the app)
 pnpm dev                 # open http://localhost:5173
+```
+
+With the server running, the real-assistant test script drives the owner
+page in a browser and two assistants through the API (both scenes,
+refusals, decline, key revocation):
+
+```bash
+cd start-kit
+node scripts/real-assistant-test.mjs
 ```
 
 Needs Rust with the `wasm32v1-none` target, Node 26, pnpm, and internet
@@ -141,13 +164,16 @@ reads the deployed contract id from `start-kit/caatinga.artifacts.json`
 ├── LICENSE                 MIT
 ├── start-kit/              NearX Start Kit base + DealBond demo
 │   ├── contracts/dealbond/ Soroban contract (DealEscrow + ResponseBond) and tests
-│   ├── src/                SvelteKit demo screen and server orchestration
+│   ├── src/                SvelteKit demo screen, assistant API, keys and orchestration
+│   ├── scripts/            Real-assistant test script (DB-007)
 │   └── caatinga.*          Deploy config and testnet contract id (written by Caatinga)
 └── docs/
     ├── README.md           How project control works here
     ├── requests/           Numbered proposals (DB-001, DB-002, ...)
     ├── changes/            Numbered completed steps (0001, 0002, ...)
     ├── decisions/          Closed decisions, dated
+    ├── assistant-api.md    Assistant communication API reference
+    ├── real-assistant-test.md  Didactic real-assistant test script (DB-007)
     └── brand/              Official logo, panel and brand notes
 ```
 

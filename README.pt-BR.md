@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <code>Status: demo ponta a ponta funcionando na testnet — testes do contrato passando; só testnet.</code>
+  <code>Status: demo na testnet + assistentes reais funcionando — testes do contrato passando; só testnet.</code>
 </p>
 
 <p align="center">
@@ -83,7 +83,7 @@ dado pessoal on-chain, só hashes e valores.
 
 ## Estado atual
 
-✅ **Demo ponta a ponta funcionando na testnet — testes do contrato passando.**
+✅ **Demo na testnet e fluxo com assistentes reais funcionando — testes do contrato passando.**
 
 - Repositório criado em 21 de dezembro de 2026, com esta estrutura de
   documentação desde o primeiro dia.
@@ -105,6 +105,21 @@ dado pessoal on-chain, só hashes e valores.
   das transações. A demo roda com taxas patrocinadas pelo relayer quando
   `PRIVATE_RELAYER_API_KEY` está no `start-kit/.env`, e também funciona
   sem o relayer (envio direto pelas carteiras descartáveis da demo).
+- **Assistentes reais** (DB-004 a DB-007): na mesma aba da demo o dono
+  pode escolher **Real assistants**, gerar uma chave de conexão por
+  assistente na página (mostrada uma vez, revogável e regenerável) e
+  acompanhar dois assistentes reais negociando ao vivo pela API de
+  assistentes. O dono continua aprovando o acordo legível na página
+  antes de qualquer trava; os dois desfechos (entrega confirmada e
+  prazo vencido com garantia), as recusas, o decline e a revogação de
+  chaves foram verificados com assistentes reais na testnet Stellar.
+  Veja a [API de assistentes](docs/assistant-api.md) (em inglês), o
+  [roteiro do teste com assistentes reais](docs/real-assistant-test.md)
+  (em inglês) e as mudanças
+  [0010](docs/changes/0010-assistant-communication-api.md),
+  [0011](docs/changes/0011-assistant-connection-keys.md),
+  [0012](docs/changes/0012-live-deal-page-for-real-assistants.md),
+  [0013](docs/changes/0013-real-assistant-test-script.md).
 - A demo usa carteiras descartáveis de testnet geradas a cada negociação;
   o login por passkey ainda não está ligado ao fluxo da demo.
 - Próximo passo: polimento, revisão do README e teste de clone limpo em
@@ -121,6 +136,15 @@ cargo test --workspace   # testes do contrato
 pnpm test:unit -- --run  # testes unitários
 pnpm test:integration    # Playwright (compila e sobe a prévia do app)
 pnpm dev                 # abra http://localhost:5173
+```
+
+Com o servidor rodando, o roteiro de teste com assistentes reais abre a
+página do dono num navegador e fala com a API como dois assistentes
+(dois desfechos, recusas, decline e revogação de chave):
+
+```bash
+cd start-kit
+node scripts/real-assistant-test.mjs
 ```
 
 Precisa de Rust com o alvo `wasm32v1-none`, Node 26, pnpm e acesso à
@@ -141,13 +165,16 @@ servidor lê o ID do contrato publicado em `start-kit/caatinga.artifacts.json`
 ├── LICENSE                 MIT
 ├── start-kit/              Base do NearX Start Kit + demo DealBond
 │   ├── contracts/dealbond/ Contrato Soroban (DealEscrow + ResponseBond) e testes
-│   ├── src/                Tela da demo em SvelteKit e orquestração no servidor
+│   ├── src/                Tela da demo, API de assistentes, chaves e orquestração
+│   ├── scripts/            Roteiro executável do teste com assistentes reais (DB-007)
 │   └── caatinga.*          Config de deploy e ID do contrato na testnet (escrito pela Caatinga)
 └── docs/
     ├── README.md           Como funciona o controle do projeto
     ├── requests/           Propostas numeradas (DB-001, DB-002, ...)
     ├── changes/            Etapas concluídas numeradas (0001, 0002, ...)
     ├── decisions/          Decisões fechadas, datadas
+    ├── assistant-api.md    Referência da API de assistentes (em inglês)
+    ├── real-assistant-test.md  Roteiro didático do teste com assistentes reais (em inglês)
     └── brand/              Logo oficial, painel e notas da marca
 ```
 

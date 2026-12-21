@@ -1,12 +1,12 @@
 # DB-004 — Assistant communication API
 
-Status: in progress
+Status: done
 Date: 2026-12-21
 Depends on: DB-002; keys from DB-005
 
 ## Claims
 
-- 2026-12-21 — Claimed by the implementation agent on owner instruction to execute DB-004 to DB-007.
+- 2026-12-21 — Claimed and completed by the implementation agent on owner instruction; see [`docs/changes/0010-assistant-communication-api.md`](../changes/0010-assistant-communication-api.md).
 
 ## Objective
 

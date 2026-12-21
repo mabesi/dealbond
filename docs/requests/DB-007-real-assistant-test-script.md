@@ -1,13 +1,13 @@
 # DB-007 — Real-assistant test script
 
-Status: in progress
+Status: done
 Date: 2026-12-21
 Depends on: DB-004, DB-005, DB-006
 Submission deadline: 2026-12-29 17:00 (Brasília)
 
 ## Claims
 
-- 2026-12-21 — Claimed by the implementation agent on owner instruction to execute DB-004 to DB-007.
+- 2026-12-21 — Claimed and completed by the implementation agent on owner instruction; see [`docs/changes/0013-real-assistant-test-script.md`](../changes/0013-real-assistant-test-script.md).
 
 ## Objective
 

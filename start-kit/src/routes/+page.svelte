@@ -17,6 +17,8 @@
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
     import Send from '@lucide/svelte/icons/send';
     import ShieldCheck from '@lucide/svelte/icons/shield-check';
+    import AssistantKeys from '#lib/components/real/AssistantKeys.svelte';
+    import RealDealPanel from '#lib/components/real/RealDealPanel.svelte';
 
     import {
         DEFAULT_SPEND_CAP_XLM,
@@ -50,6 +52,7 @@
     // opened. The automatic refund timer never runs before that.
     let ownerApproved = $state(false);
     let activeTab = $state<'intro' | 'demo'>('intro');
+    let demoMode = $state<'sim' | 'real'>('sim');
 
     const explorerTx = 'https://stellar.expert/explorer/testnet/tx';
     const explorerContract = 'https://stellar.expert/explorer/testnet/contract';
@@ -587,6 +590,43 @@
                 aria-labelledby="tab-demo"
                 class="space-y-6"
             >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div
+                        role="group"
+                        aria-label="Demo mode"
+                        class="inline-flex rounded-2xl border border-stone-200 bg-white p-1 shadow-sm"
+                    >
+                        <button
+                            type="button"
+                            aria-pressed={demoMode === 'sim'}
+                            onclick={() => (demoMode = 'sim')}
+                            class="rounded-xl px-4 py-2 text-sm font-bold transition {demoMode ===
+                            'sim'
+                                ? 'bg-[#1F1A17] text-white'
+                                : 'text-stone-600 hover:bg-stone-50'}"
+                        >
+                            Simulated scene
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={demoMode === 'real'}
+                            onclick={() => (demoMode = 'real')}
+                            class="rounded-xl px-4 py-2 text-sm font-bold transition {demoMode ===
+                            'real'
+                                ? 'bg-[#1F1A17] text-white'
+                                : 'text-stone-600 hover:bg-stone-50'}"
+                        >
+                            Real assistants
+                        </button>
+                    </div>
+                    <p class="text-xs text-stone-500">
+                        {demoMode === 'sim'
+                            ? 'Visitor demonstration with two simulated assistants.'
+                            : 'Two real assistants connect through the API with their own keys.'}
+                    </p>
+                </div>
+
+                {#if demoMode === 'sim'}
                 {#if error}
                     <div
                         role="alert"
@@ -1128,6 +1168,10 @@
                 {/if}
             </section>
             </div>
+                {:else}
+                    <AssistantKeys />
+                    <RealDealPanel />
+                {/if}
             </div>
         {/if}
 
