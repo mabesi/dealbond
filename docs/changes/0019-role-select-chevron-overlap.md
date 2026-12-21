@@ -1,4 +1,4 @@
-# 0019 — Role select chevron overlapping the selected word
+# 0019 — Role select chevron overlap and name field focus
 
 Date: 2026-12-21
 
@@ -13,8 +13,10 @@ inline, leaving label and field on the same line.
   now uses `pl-3 pr-10`, restoring the space the chevron needs; the
   "Assistant name" and "Role" labels and fields are block-level, stacked as
   intended.
-- The live bundle CSS received the equivalent two rules in place
-  (`select { padding-right: 2.5rem }` and block labels) without restarting
-  the container, so the connection keys already generated for the
-  real-assistant test stayed alive. The next rebuild picks up the source
-  fix and drops the in-place patch.
+- Opening the Real assistants mode now focuses the assistant name field
+  (`bind:this` + focus on mount, since the panel mounts when the mode
+  opens), so the field no longer looks disabled.
+- Published by rebuilding the bundle and recreating the container with the
+  same limits. Keys and negotiations live in server memory, so the restart
+  cleared the assistants created before it; fresh keys are generated on the
+  page.

@@ -15,6 +15,7 @@
     let error = $state<string | null>(null);
     let newKey = $state<{ assistant: RealAssistantSummary; key: string } | null>(null);
     let copied = $state(false);
+    let nameInput = $state<HTMLInputElement | null>(null);
 
     async function load() {
         try {
@@ -28,6 +29,9 @@
 
     onMount(() => {
         void load();
+        // Opening the Real assistants mode mounts this panel: put the cursor
+        // in the assistant name field so it does not look disabled.
+        nameInput?.focus();
     });
 
     async function createKey() {
@@ -143,6 +147,7 @@
             <span class="block text-xs font-semibold uppercase tracking-wide text-stone-500">Assistant name</span>
             <input
                 type="text"
+                bind:this={nameInput}
                 bind:value={name}
                 placeholder="e.g. Buyer assistant"
                 maxlength="60"
