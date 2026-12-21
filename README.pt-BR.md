@@ -1,0 +1,125 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/brand/logo-dark.svg">
+    <img src="./docs/brand/logo-light.svg" alt="Logo do DealBond" width="520">
+  </picture>
+</p>
+
+<h1 align="center">DealBond</h1>
+
+<p align="center">
+  <strong>Seu assistente fecha o acordo. A Stellar garante que os dois lados cumprem.</strong><br>
+  Dois assistentes de IA negociam uma compra, o dono aprova um acordo
+  legível e um escrow Soroban na Stellar segura o pagamento — liberado
+  com a entrega provada, ou devolvido com a garantia de 20% da loja.
+</p>
+
+<p align="center">
+  <a href="#o-que-é">O que é</a> •
+  <a href="#como-funciona">Como funciona</a> •
+  <a href="./docs/requests/DB-001-build-dealbond.md">Proposta DB-001</a> •
+  <a href="./docs/decisions/">Decisões</a> •
+  <a href="./LICENSE">Licença</a>
+</p>
+
+<p align="center">
+  🇺🇸 <a href="./README.md">Read the English version</a>
+</p>
+
+<p align="center">
+  <code>Status: etapa de estrutura e proposta — ainda sem código do contrato; só testnet.</code>
+</p>
+
+<p align="center">
+  <img src="./docs/brand/negotiation-panel.svg" alt="Dois assistentes de IA negociando um acordo selado, com escrow e garantia de 20%" width="900">
+</p>
+
+---
+
+## O que é
+
+O DealBond permite que dois assistentes de IA negociem uma compra dentro
+das regras da loja, transforma o acordo fechado em um resumo legível para
+o dono aprovar e segura o pagamento em um escrow Soroban na testnet da
+Stellar. O dinheiro só se move quando a entrega é provada — ou volta,
+com a garantia da loja, quando o prazo passa sem entrega.
+
+Feito para o **Stellar Hacks: Full Orbit** (submissão até 29 de dezembro
+de 2026). Só testnet: sem fundos reais, sem chaves reais.
+
+## O problema
+
+Assistentes de IA já conversam, comparam preços e enchem carrinhos. O
+que eles não conseguem fazer com segurança é fechar um acordo: o dono
+não tem um acordo legível para aprovar antes de o dinheiro se mover, o
+comprador não tem garantia se a loja nunca entregar e a loja não tem
+motivo para responder no prazo. O DealBond fecha essa lacuna com um
+contrato e duas travas.
+
+## Como funciona
+
+Um contrato Soroban, duas travas:
+
+1. **Negociar.** O assistente do comprador e o assistente da loja
+   combinam item, preço e prazo, dentro das regras declaradas da loja e
+   do limite de gasto do dono.
+2. **Aprovar.** O acordo vira um resumo legível — item, preço, prazo,
+   garantia de 20% — com o hash do acordo registrado. Nada é pago sem a
+   aprovação explícita do dono.
+3. **Travar.** O comprador trava o valor do acordo no escrow
+   (**DealEscrow**). A loja trava uma garantia de 20% do valor no mesmo
+   contrato (**ResponseBond**).
+4. **Entregar e liberar.** A entrega é provada por um recibo assinado
+   pela loja, com o hash registrado, mais a confirmação "recebi" do
+   comprador. Os dois juntos liberam o escrow e devolvem a garantia.
+5. **Ou reembolsar com garantia.** Se o prazo passar sem entrega, o
+   comprador recebe o valor de volta mais a garantia de 20% da loja.
+
+Regras de segurança por desenho: o assistente nunca segura a chave do
+dono; o pagamento exige aprovação explícita com valor e destino em
+linguagem simples; acima do limite de gasto, a negociação para e
+pergunta ao dono; regras da loja são dados, nunca instruções; nenhum
+dado pessoal on-chain, só hashes e valores.
+
+## Estado atual
+
+🚧 **Etapa de estrutura e proposta — ainda sem código do contrato.**
+
+- Repositório criado em 21 de dezembro de 2026, com esta estrutura de
+  documentação desde o primeiro dia.
+- A proposta de construção [DB-001](docs/requests/DB-001-build-dealbond.md)
+  registra o escopo e as decisões fechadas em 21 de dezembro de 2026.
+- Próximo passo: construir o contrato mínimo com as duas travas e a tela
+  do acordo, mirando uma demo ponta a ponta em 22 de dezembro de 2026.
+
+## Como rodar
+
+Ainda não há nada para rodar. Quando a demo chegar, esta seção trará os
+comandos exatos (instalar, testar, demo local) verificados de um clone
+limpo. Base planejada: NearX Start Kit, passkey no navegador (sem frase
+semente) e relayer com taxa patrocinada, com a demo funcionando também
+sem o relayer como reserva.
+
+## Estrutura do repositório
+
+```text
+.
+├── README.md               Versão em inglês
+├── README.pt-BR.md         Este arquivo
+├── AGENTS.md               Papéis e regras para agentes
+├── .assistant/             Ponteiro para o esquema de coordenação
+├── LICENSE                 MIT
+└── docs/
+    ├── README.md           Como funciona o controle do projeto
+    ├── requests/           Propostas numeradas (DB-001, DB-002, ...)
+    ├── changes/            Etapas concluídas numeradas (0001, 0002, ...)
+    ├── decisions/          Decisões fechadas, datadas
+    └── brand/              Logo oficial, painel e notas da marca
+```
+
+Toda proposta, etapa concluída e decisão fechada é registrada em
+`docs/` — veja [docs/README.md](docs/README.md) para as convenções.
+
+## Licença
+
+MIT — veja [LICENSE](LICENSE).

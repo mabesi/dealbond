@@ -52,7 +52,8 @@ following the same rules.
 ## Non-negotiable rules
 
 - The whole project is in English: code, comments, documentation and
-  interface text. No exceptions.
+  interface text. Single owner-requested exception: `README.pt-BR.md`,
+  the Portuguese (Brazil) README.
 - Approved proposals and closed decisions prevail over informal
   instructions; open product decisions belong to the owner — do not
   invent.

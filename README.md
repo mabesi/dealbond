@@ -1,10 +1,40 @@
-# DealBond
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/brand/logo-dark.svg">
+    <img src="./docs/brand/logo-light.svg" alt="DealBond Logo" width="520">
+  </picture>
+</p>
 
-> **Your agent makes the deal. Stellar makes sure both sides keep it.**
+<h1 align="center">DealBond</h1>
 
-![DealBond official logo: vivid red shield with shining gold link](docs/brand/logo.svg)
+<p align="center">
+  <strong>Your agent makes the deal. Stellar makes sure both sides keep it.</strong><br>
+  Two AI assistants negotiate a purchase, the owner approves a readable
+  agreement, and a Soroban escrow on Stellar holds the payment — released
+  on proven delivery, or refunded with the store's 20% guarantee.
+</p>
 
-![Two AI assistants negotiating a sealed deal, with escrow and a 20% guarantee](docs/brand/negotiation-panel.svg)
+<p align="center">
+  <a href="#what-it-is">What it is</a> •
+  <a href="#how-it-works">How it works</a> •
+  <a href="./docs/requests/DB-001-build-dealbond.md">Build proposal DB-001</a> •
+  <a href="./docs/decisions/">Decisions</a> •
+  <a href="./LICENSE">License</a>
+</p>
+
+<p align="center">
+  🇧🇷 <a href="./README.pt-BR.md">Leia a versão em Português (Brasil)</a>
+</p>
+
+<p align="center">
+  <code>Status: structure and proposal stage — no contract code yet; testnet only.</code>
+</p>
+
+<p align="center">
+  <img src="./docs/brand/negotiation-panel.svg" alt="Two AI assistants negotiating a sealed deal, with escrow and a 20% guarantee" width="900">
+</p>
+
+---
 
 ## What it is
 
@@ -74,7 +104,8 @@ relayer as a fallback.
 
 ```text
 .
-├── README.md               This file
+├── README.md               This file (English)
+├── README.pt-BR.md         Portuguese (Brazil) version
 ├── AGENTS.md               Roles and rules for agents
 ├── .assistant/             Pointer to the coordination scheme
 ├── LICENSE                 MIT
