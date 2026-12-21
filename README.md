@@ -2,15 +2,9 @@
 
 > **Your agent makes the deal. Stellar makes sure both sides keep it.**
 
-<!-- Logo: two proposals under review, see docs/brand/. The official logo
-     will replace this block once chosen. -->
+![DealBond official logo: vivid red shield with shining gold link](docs/brand/logo.svg)
 
-| Proposal A — Link | Proposal B — Shield |
-| --- | --- |
-| ![DealBond logo proposal A: interlocking links](docs/brand/logo-proposal-a-link.svg) | ![DealBond logo proposal B: shield with link](docs/brand/logo-proposal-b-shield.svg) |
-
-*Logo proposals under review — the official mark has not been chosen yet.
-See [docs/brand](docs/brand/README.md).*
+![Two AI assistants negotiating a sealed deal, with escrow and a 20% guarantee](docs/brand/negotiation-panel.svg)
 
 ## What it is
 
@@ -89,7 +83,7 @@ relayer as a fallback.
     ├── requests/           Numbered proposals (DB-001, DB-002, ...)
     ├── changes/            Numbered completed steps (0001, 0002, ...)
     ├── decisions/          Closed decisions, dated
-    └── brand/              Logo proposals and brand notes
+    └── brand/              Official logo, panel and brand notes
 ```
 
 Every proposal, completed step and closed decision is recorded in

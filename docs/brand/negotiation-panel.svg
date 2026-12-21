@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" role="img" aria-label="Two AI assistants negotiating a sealed deal with escrow and a 20 percent guarantee">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1a0f02"/><stop offset=".5" stop-color="#160505"/><stop offset="1" stop-color="#2b0505"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffd60a"/><stop offset="1" stop-color="#b8860b"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff3b30"/><stop offset="1" stop-color="#8d0801"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="600" fill="url(#bg)"/>
+  <g stroke="#ffd60a" stroke-opacity=".28"><path d="M120 120 L420 80 L700 150 L980 90 L1320 140 L1500 90" fill="none"/><path d="M180 470 L520 420 L860 480 L1180 420 L1460 470" fill="none"/></g>
+  <g fill="#ffd60a"><circle cx="420" cy="80" r="5"/><circle cx="980" cy="90" r="5"/><circle cx="1320" cy="140" r="5"/><circle cx="520" cy="420" r="5"/><circle cx="1180" cy="420" r="5"/></g>
+  <!-- Buyer assistant -->
+  <g transform="translate(150 130)">
+    <circle cx="110" cy="110" r="105" fill="none" stroke="url(#gold)" stroke-width="10"/>
+    <rect x="45" y="70" width="130" height="95" rx="42" fill="#241603" stroke="url(#gold)" stroke-width="6"/>
+    <circle cx="82" cy="112" r="11" fill="#ffd60a"/><circle cx="138" cy="112" r="11" fill="#ffd60a"/>
+    <path d="M82 142 Q110 158 138 142" fill="none" stroke="#ffd60a" stroke-width="7" stroke-linecap="round"/>
+    <path d="M110 70 V38" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/><circle cx="110" cy="30" r="12" fill="url(#gold)"/>
+    <text x="110" y="285" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#fff3b0">Buyer agent</text>
+  </g>
+  <!-- Store assistant -->
+  <g transform="translate(1230 130)">
+    <circle cx="110" cy="110" r="105" fill="none" stroke="url(#red)" stroke-width="10"/>
+    <rect x="45" y="70" width="130" height="95" rx="42" fill="#2b0505" stroke="url(#red)" stroke-width="6"/>
+    <circle cx="82" cy="112" r="11" fill="#ff3b30"/><circle cx="138" cy="112" r="11" fill="#ff3b30"/>
+    <path d="M82 142 Q110 158 138 142" fill="none" stroke="#ff6b60" stroke-width="7" stroke-linecap="round"/>
+    <path d="M110 70 V38" stroke="url(#red)" stroke-width="8" stroke-linecap="round"/><circle cx="110" cy="30" r="12" fill="url(#red)"/>
+    <text x="110" y="285" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#ffb3ab">Store agent</text>
+  </g>
+  <!-- Sealed agreement -->
+  <g transform="translate(610 70)">
+    <path d="M190 0 L380 62 V210 C380 330 300 420 190 470 C80 420 0 330 0 210 V62 Z" fill="#ffffff" fill-opacity=".06" stroke="url(#red)" stroke-width="10" stroke-linejoin="round"/>
+    <rect x="105" y="95" width="170" height="220" rx="14" fill="#fff8e1"/>
+    <g stroke="#8d0801" stroke-width="9" stroke-linecap="round"><path d="M135 145 H245"/><path d="M135 185 H245"/><path d="M135 225 H205"/></g>
+    <circle cx="228" cy="272" r="27" fill="none" stroke="#b8860b" stroke-width="8"/><path d="M215 272 L225 283 L244 260" fill="none" stroke="#b8860b" stroke-width="8" stroke-linecap="round"/>
+    <g fill="none" stroke-width="20"><rect x="42" y="150" width="120" height="72" rx="36" transform="rotate(-45 102 186)" stroke="url(#gold)"/></g>
+  </g>
+  <!-- Escrow lock -->
+  <g transform="translate(600 405)">
+    <path d="M45 62 V38 a45 45 0 0 1 90 0 V62" fill="none" stroke="url(#gold)" stroke-width="16"/>
+    <rect x="0" y="58" width="180" height="120" rx="22" fill="url(#gold)"/>
+    <circle cx="90" cy="105" r="17" fill="#241603"/><rect x="82" y="105" width="16" height="38" rx="8" fill="#241603"/>
+    <text x="90" y="215" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#fff3b0">Escrow</text>
+  </g>
+  <!-- Guarantee seal -->
+  <g transform="translate(880 405)">
+    <path d="M55 118 L30 190 L72 165 L95 195 L92 118" fill="url(#red)"/>
+    <circle cx="75" cy="82" r="72" fill="url(#red)" stroke="url(#gold)" stroke-width="7"/>
+    <text x="75" y="98" text-anchor="middle" font-family="'Arial Black', Arial, sans-serif" font-size="46" font-weight="900" fill="#ffffff">20%</text>
+    <text x="75" y="215" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#ffb3ab">Guarantee</text>
+  </g>
+  <path d="M385 300 C500 260 540 300 600 300" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M1215 300 C1100 260 1060 300 1000 300" fill="none" stroke="url(#red)" stroke-width="7" stroke-linecap="round"/>
+</svg>

@@ -17,8 +17,9 @@ following the same rules.
    informal instructions; changing one means writing a new record that
    supersedes it.
 5. `docs/changes/` — immutable records of completed steps, newest last.
-6. `docs/brand/README.md` — logo proposals and brand direction; the
-   official mark is pending the owner's choice.
+6. `docs/brand/README.md` — official logo (vivid red shield, shining
+   gold link, approved December 21, 2026), negotiation panel and
+   brand direction.
 
 ## Agent roles and coordination
 

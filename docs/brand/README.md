@@ -1,29 +1,26 @@
 # Brand
 
-Logo proposals for DealBond, awaiting the owner's choice. The official
-mark is **not** defined yet; once chosen, the winner replaces the
-proposal block in the root README and this file records the decision.
+Official DealBond mark, approved by the owner on December 21, 2026:
+proposal B — a vivid red shield with a shining gold link at its center,
+the agreement protected by the guarantee — with the name in heavy italic
+lettering, "Deal" in white and "Bond" in gold. The red was brightened
+from the earlier dark version and the gold keeps a polished shine.
+Black and orange were avoided because other projects already use them.
+
+![DealBond official logo](logo.svg)
+
+![Negotiation panel: buyer agent, sealed agreement, escrow, 20% guarantee, store agent](negotiation-panel.svg)
+
+## Files
+
+- `logo.svg` — official logo, editable vector version of the approved
+  render (vivid red shield, shining gold link).
+- `negotiation-panel.svg` — panel representing the negotiation between
+  the buyer and store assistants, with the sealed agreement, the escrow
+  lock and the 20% guarantee seal, in the logo palette.
+- `logo-proposal-a-link.svg`, `logo-proposal-b-shield.svg` — the two
+  original proposals, kept for the record.
 
 Direction: a symbol that translates the product — an agreement sealed
 with a guarantee — recognizable at a glance, with the name in a heavy,
 stylish typeface. No striped patterns, no generic office font.
-
-## Proposal A — Link
-
-Two thick links closing into each other: the deal and the guarantee
-locked together.
-
-![DealBond logo proposal A: interlocking links](logo-proposal-a-link.svg)
-
-## Proposal B — Shield
-
-A shield with a link at its center: the agreement protected by the
-guarantee.
-
-![DealBond logo proposal B: shield with link](logo-proposal-b-shield.svg)
-
-## Pending
-
-- Owner chooses A, B, or asks for adjustments.
-- After the choice: final files (including a symbol-only version) and
-  the README header updated with the official logo.
