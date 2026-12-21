@@ -81,6 +81,8 @@ relayer as a fallback.
 ```text
 .
 ├── README.md               This file
+├── AGENTS.md               Roles and rules for agents
+├── .assistant/             Pointer to the coordination scheme
 ├── LICENSE                 MIT
 └── docs/
     ├── README.md           How project control works here
