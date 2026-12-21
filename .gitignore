@@ -1,0 +1,13 @@
+# Secrets and local environment — never commit
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+target/
+
+# Local tooling
+.DS_Store
+*.log

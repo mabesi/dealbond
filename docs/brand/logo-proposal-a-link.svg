@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-label="DealBond logo proposal A: interlocking links">
+  <rect width="1200" height="360" rx="36" fill="#0a1530"/>
+  <g transform="translate(70 62)" fill="none" stroke-width="34">
+    <rect x="86" y="18" width="150" height="96" rx="48" transform="rotate(-45 161 66)" stroke="#f5b301"/>
+    <rect x="10" y="104" width="150" height="96" rx="48" transform="rotate(-45 85 152)" stroke="#ffffff"/>
+  </g>
+  <text x="360" y="228" font-family="'Arial Black', Arial, sans-serif" font-size="118" font-weight="900" font-style="italic" letter-spacing="-3"><tspan fill="#ffffff">Deal</tspan><tspan fill="#f5b301">Bond</tspan></text>
+</svg>
