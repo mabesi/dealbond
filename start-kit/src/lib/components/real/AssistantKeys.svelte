@@ -140,20 +140,20 @@
 
     <div class="mt-4 flex flex-wrap items-end gap-3">
         <label class="block">
-            <span class="text-xs font-semibold uppercase tracking-wide text-stone-500">Assistant name</span>
+            <span class="block text-xs font-semibold uppercase tracking-wide text-stone-500">Assistant name</span>
             <input
                 type="text"
                 bind:value={name}
                 placeholder="e.g. Buyer assistant"
                 maxlength="60"
-                class="mt-1 w-56 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-[#B3141F] focus:ring-[#B3141F]"
+                class="mt-1 block w-56 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-[#B3141F] focus:ring-[#B3141F]"
             />
         </label>
         <label class="block">
-            <span class="text-xs font-semibold uppercase tracking-wide text-stone-500">Role</span>
+            <span class="block text-xs font-semibold uppercase tracking-wide text-stone-500">Role</span>
             <select
                 bind:value={role}
-                class="mt-1 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-[#B3141F] focus:ring-[#B3141F]"
+                class="mt-1 block rounded-xl border border-stone-300 py-2 pr-10 pl-3 text-sm focus:border-[#B3141F] focus:ring-[#B3141F]"
             >
                 <option value="buyer">Buyer</option>
                 <option value="store">Store</option>
