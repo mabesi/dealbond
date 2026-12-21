@@ -1,0 +1,10 @@
+{
+  "project": "start-kit",
+  "networks": {
+    "testnet": {
+      "contracts": {},
+      "dependencyGraph": {}
+    }
+  },
+  "version": 2
+}
