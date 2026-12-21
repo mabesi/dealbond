@@ -195,10 +195,23 @@ function addressScVal(address: string) {
     return new Address(address).toScVal();
 }
 
-export async function approveDeal(session: DemoSession): Promise<DealView> {
+export async function approveDeal(
+    session: DemoSession,
+    approval: { approved?: unknown; scenario?: unknown; capXlm?: unknown } = {},
+): Promise<DealView> {
     const negotiation = session.negotiation;
     if (!negotiation) throw new ContractCallError('NO_NEGOTIATION');
     if (session.deal) throw new ContractCallError('ALREADY_OPENED');
+
+    // Nothing locks without an explicit owner approval of the exact terms
+    // shown on screen (scenario and spending cap included).
+    if (approval.approved !== true) throw new ContractCallError('OWNER_APPROVAL_REQUIRED');
+    if (
+        approval.scenario !== negotiation.scenario ||
+        approval.capXlm !== negotiation.capXlm
+    ) {
+        throw new ContractCallError('APPROVAL_MISMATCH');
+    }
 
     // Re-derive the agreement from the owner's cap and store rules; never
     // trust a price coming from the browser.

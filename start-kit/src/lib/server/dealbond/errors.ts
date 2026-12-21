@@ -16,6 +16,10 @@ const FLOW_ERRORS: Record<string, string> = {
     INVALID_CAP: 'Enter a spending cap between 0.01 and 10,000 XLM.',
     INVALID_SCENARIO: 'Choose one of the two demo outcomes.',
     NO_NEGOTIATION: 'Start the negotiation first, then approve the deal.',
+    OWNER_APPROVAL_REQUIRED:
+        'The owner has to approve the readable agreement before anything is locked. Nothing was paid.',
+    APPROVAL_MISMATCH:
+        'The approved terms do not match the agreement shown. Nothing was paid — please run the negotiation again.',
     CAP_BLOCKED:
         "The agreed price is above your spending cap, so nothing was paid. Raise the cap and run the negotiation again if you want to continue.",
     ALREADY_OPENED: 'This deal has already been opened.',

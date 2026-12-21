@@ -1,0 +1,225 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const HASH = (char: string) => char.repeat(64);
+const STORE = 'GA2N2U6BY466RLFXAAWD7QJY2P2VCE7YQC335UXLVEYHFIYN6PVRWBAY';
+const BUYER = 'GBMZ6E3HUCD5UHOPYYBXDRUHG3JPCHLVF23ZUNHKB4SM4Q3PXTGY4JH5';
+const CONTRACT = 'CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D';
+
+type ApiCall = { path: string; body: Record<string, unknown> | null };
+
+function negotiation(scenario: 'delivered' | 'missed') {
+    return {
+        ok: true,
+        outcome: {
+            capXlm: 10,
+            scenario,
+            messages: [
+                { from: 'store', text: 'Store assistant: "Rules as data."' },
+                { from: 'buyer', text: 'Buyer assistant: "Deal agreed."' },
+            ],
+            agreed: true,
+            needsCapApproval: false,
+            priceXlm: 10,
+            guaranteeXlm: 2,
+            deadlineSeconds: scenario === 'missed' ? 20 : 1800,
+            deadlineLabel:
+                scenario === 'missed'
+                    ? '20 seconds after you approve (short demo deadline)'
+                    : '30 minutes after you approve',
+        },
+        addresses: { buyer: BUYER, store: STORE },
+        approval: {
+            amountXlm: '10.00',
+            guaranteeXlm: '2.00',
+            destinationLabel: "the store assistant's wallet",
+            destinationAddress: STORE,
+            deadlineLabel:
+                scenario === 'missed'
+                    ? '20 seconds after you approve (short demo deadline)'
+                    : '30 minutes after you approve',
+            plainLines: ['You are approving a payment of 10.00 XLM.'],
+        },
+    };
+}
+
+function dealView(
+    scenario: 'delivered' | 'missed',
+    overrides: Record<string, unknown> = {},
+) {
+    const deadline =
+        scenario === 'missed'
+            ? Math.floor(Date.now() / 1000) - 5
+            : Math.floor(Date.now() / 1000) + 1800;
+    return {
+        id: 9,
+        item: 'Tactile mechanical keyboard',
+        priceXlm: '10.00',
+        guaranteeXlm: '2.00',
+        deadline,
+        deadlineIso: new Date(deadline * 1000).toISOString(),
+        dealHash: HASH('a'),
+        status: 'open',
+        scenario,
+        buyerAddress: BUYER,
+        storeAddress: STORE,
+        contractId: CONTRACT,
+        receiptHash: null,
+        receiptSignature: null,
+        receiptText: null,
+        tx: { open: HASH('1') },
+        txMode: 'sponsored',
+        balances: { buyerXlm: '9990.00', storeXlm: '9998.00', lockedXlm: '12.00' },
+        ...overrides,
+    };
+}
+
+async function mockApi(
+    page: Page,
+    scenario: 'delivered' | 'missed',
+    calls: ApiCall[],
+): Promise<void> {
+    await page.route('**/api/demo/**', async (route) => {
+        const url = new URL(route.request().url());
+        const path = url.pathname.split('/').pop() ?? '';
+        let body: Record<string, unknown> | null = null;
+        try {
+            body = route.request().postDataJSON();
+        } catch {
+            body = null;
+        }
+        calls.push({ path, body });
+
+        if (path === 'negotiate') {
+            return route.fulfill({ json: negotiation(scenario) });
+        }
+        if (path === 'approve') {
+            return route.fulfill({ json: { ok: true, deal: dealView(scenario) } });
+        }
+        if (path === 'deliver') {
+            return route.fulfill({
+                json: {
+                    ok: true,
+                    deal: dealView(scenario, {
+                        receiptHash: HASH('b'),
+                        receiptSignature: HASH('c') + HASH('c'),
+                        receiptText: '{}',
+                        tx: { open: HASH('1'), receipt: HASH('2') },
+                    }),
+                },
+            });
+        }
+        if (path === 'confirm') {
+            return route.fulfill({
+                json: {
+                    ok: true,
+                    deal: dealView(scenario, {
+                        status: 'released',
+                        receiptHash: HASH('b'),
+                        receiptSignature: HASH('c') + HASH('c'),
+                        receiptText: '{}',
+                        tx: { open: HASH('1'), receipt: HASH('2'), release: HASH('3') },
+                        balances: { buyerXlm: '9990.00', storeXlm: '10010.00', lockedXlm: '0.00' },
+                    }),
+                },
+            });
+        }
+        if (path === 'claim') {
+            return route.fulfill({
+                json: {
+                    ok: true,
+                    deal: dealView(scenario, {
+                        status: 'refunded',
+                        tx: { open: HASH('1'), refund: HASH('4') },
+                        balances: { buyerXlm: '10002.00', storeXlm: '9998.00', lockedXlm: '0.00' },
+                    }),
+                },
+            });
+        }
+        return route.fulfill({ json: { ok: false, message: 'unexpected call' } });
+    });
+}
+
+test('missed-deadline scene: nothing happens before the owner approves', async ({ page }) => {
+    const calls: ApiCall[] = [];
+    await mockApi(page, 'missed', calls);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'Live demo' }).click();
+
+    await page.getByRole('button', { name: /Deadline missed/ }).click();
+    await page.getByRole('button', { name: 'Start negotiation' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Decline' })).toBeVisible();
+
+    // Give any timer a chance to fire: no approval, lock or claim may happen.
+    await page.waitForTimeout(2000);
+    expect(calls.map((c) => c.path)).toEqual(['negotiate']);
+    await expect(page.getByText('The deal on Stellar testnet')).toHaveCount(0);
+    await expect(page.getByText('Deadline missed — refunded with guarantee')).toHaveCount(0);
+    await expect(page.locator('a[href*="stellar.expert"]')).toHaveCount(0);
+
+    // Decline locks nothing either.
+    await page.getByRole('button', { name: 'Decline' }).click();
+    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toHaveCount(0);
+    await page.waitForTimeout(1000);
+    expect(calls.map((c) => c.path)).toEqual(['negotiate']);
+
+    // Explicit approval sends the terms shown; only then does the escrow open.
+    await page.getByRole('button', { name: 'Start negotiation' }).click();
+    await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
+    await expect(page.getByText('The deal on Stellar testnet')).toBeVisible();
+    expect(calls[2]?.path).toBe('approve');
+    expect(calls[2]?.body).toEqual({ approved: true, scenario: 'missed', capXlm: 10 });
+
+    // The open-escrow transaction link appears immediately (live section
+    // and, after the refund, the final receipt).
+    await expect(
+        page.locator(`a[href$="/tx/${HASH('1')}"]`).first(),
+    ).toContainText('Escrow opened (two locks)');
+
+    // After approval, the expired deadline auto-claims the refund and shows its link.
+    await expect.poll(() => calls.map((c) => c.path)).toEqual([
+        'negotiate',
+        'negotiate',
+        'approve',
+        'claim',
+    ]);
+    await expect(page.getByText('Deadline missed — refunded with guarantee')).toBeVisible();
+    await expect(page.locator(`a[href$="/tx/${HASH('4')}"]`).first()).toContainText(
+        'Deadline missed — refund with guarantee',
+    );
+});
+
+test('delivery scene: every step gets its explorer link as it happens', async ({ page }) => {
+    const calls: ApiCall[] = [];
+    await mockApi(page, 'delivered', calls);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'Live demo' }).click();
+
+    await page.getByRole('button', { name: 'Start negotiation' }).click();
+    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toBeVisible();
+    await expect(page.locator('a[href*="stellar.expert/explorer/testnet/tx/"]')).toHaveCount(0);
+
+    await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
+    await expect(page.getByText('The deal on Stellar testnet')).toBeVisible();
+    await expect(page.locator(`a[href$="/tx/${HASH('1')}"]`).first()).toContainText(
+        'Escrow opened (two locks)',
+    );
+    await expect(page.locator('a[href*="stellar.expert/explorer/testnet/tx/"]')).toHaveCount(1);
+
+    await page.getByRole('button', { name: /Store delivers and signs the receipt/ }).click();
+    await expect(page.getByText('Store delivered a signed receipt')).toBeVisible();
+    await expect(page.locator(`a[href$="/tx/${HASH('2')}"]`).first()).toContainText(
+        "Store's signed receipt recorded",
+    );
+    await expect(page.locator('a[href*="stellar.expert/explorer/testnet/tx/"]')).toHaveCount(2);
+
+    await page.getByRole('button', { name: /Confirm "received" and release payment/ }).click();
+    await expect(page.getByText('Delivered and paid')).toBeVisible();
+    await expect(page.locator(`a[href$="/tx/${HASH('3')}"]`).first()).toContainText(
+        'Buyer confirmed "received" — payment released',
+    );
+    expect(calls.map((c) => c.path)).toEqual(['negotiate', 'approve', 'deliver', 'confirm']);
+    expect(calls[1]?.body).toEqual({ approved: true, scenario: 'delivered', capXlm: 10 });
+});

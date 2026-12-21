@@ -1,5 +1,22 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import ArrowRight from '@lucide/svelte/icons/arrow-right';
+    import Blocks from '@lucide/svelte/icons/blocks';
+    import BookOpen from '@lucide/svelte/icons/book-open';
+    import CircleCheck from '@lucide/svelte/icons/circle-check';
+    import Clock from '@lucide/svelte/icons/clock';
+    import FileCheck from '@lucide/svelte/icons/file-check';
+    import Globe from '@lucide/svelte/icons/globe';
+    import Handshake from '@lucide/svelte/icons/handshake';
+    import KeyRound from '@lucide/svelte/icons/key-round';
+    import Lock from '@lucide/svelte/icons/lock';
+    import MessagesSquare from '@lucide/svelte/icons/messages-square';
+    import PackageCheck from '@lucide/svelte/icons/package-check';
+    import Play from '@lucide/svelte/icons/play';
+    import Rocket from '@lucide/svelte/icons/rocket';
+    import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+    import Send from '@lucide/svelte/icons/send';
+    import ShieldCheck from '@lucide/svelte/icons/shield-check';
 
     import {
         DEFAULT_SPEND_CAP_XLM,
@@ -29,6 +46,10 @@
     let busy = $state<string | null>(null);
     let now = $state<number>(Math.floor(Date.now() / 1000));
     let autoClaimAttempted = $state(false);
+    // True only after the owner clicked "Approve and lock" and the escrow
+    // opened. The automatic refund timer never runs before that.
+    let ownerApproved = $state(false);
+    let activeTab = $state<'intro' | 'demo'>('intro');
 
     const explorerTx = 'https://stellar.expert/explorer/testnet/tx';
     const explorerContract = 'https://stellar.expert/explorer/testnet/contract';
@@ -42,10 +63,12 @@
     );
 
     onMount(() => {
+        if (window.location.hash === '#demo') activeTab = 'demo';
         const timer = setInterval(() => {
             now = Math.floor(Date.now() / 1000);
             if (
                 deal &&
+                ownerApproved &&
                 deal.status === 'open' &&
                 deal.scenario === 'missed' &&
                 !autoClaimAttempted &&
@@ -58,6 +81,14 @@
         }, 500);
         return () => clearInterval(timer);
     });
+
+    function selectTab(tab: 'intro' | 'demo') {
+        activeTab = tab;
+        if (typeof window !== 'undefined') {
+            window.history.replaceState(null, '', tab === 'demo' ? '#demo' : '#how-it-works');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
 
     async function post<T extends { ok: boolean; message?: string }>(
         path: string,
@@ -109,6 +140,8 @@
             return;
         }
         capXlm = Math.round(cap * 100) / 100;
+        ownerApproved = false;
+        autoClaimAttempted = false;
         busy = 'negotiating';
         const res = await post<{ ok: boolean; message?: string } & Partial<NegotiationPayload>>(
             '/api/demo/negotiate',
@@ -125,17 +158,24 @@
     }
 
     async function approveDeal() {
-        if (busy) return;
+        if (busy || !outcome || !approval || !outcome.agreed) return;
         error = null;
         busy = 'approving';
+        // Send exactly the terms the owner saw in the readable agreement.
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
             '/api/demo/approve',
+            {
+                approved: true,
+                scenario: outcome.scenario,
+                capXlm: outcome.capXlm,
+            },
         );
         busy = null;
         if (!res.ok || !res.deal) {
             error = res.message ?? 'The deal could not be opened. Nothing was paid.';
             return;
         }
+        ownerApproved = true;
         deal = res.deal;
         autoClaimAttempted = false;
     }
@@ -193,6 +233,7 @@
         addresses = null;
         error = null;
         autoClaimAttempted = false;
+        ownerApproved = false;
     }
 
     function shortAddress(address: string): string {
@@ -251,16 +292,312 @@
     </header>
 
     <main class="mt-8 space-y-6">
-        {#if error}
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div
-                role="alert"
-                class="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-900 shadow-sm"
+                role="tablist"
+                aria-label="DealBond"
+                class="inline-flex rounded-2xl border border-stone-200 bg-white p-1 shadow-sm"
             >
-                {error}
+                <button
+                    type="button"
+                    role="tab"
+                    id="tab-intro"
+                    aria-selected={activeTab === 'intro'}
+                    aria-controls="panel-intro"
+                    onclick={() => selectTab('intro')}
+                    class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition {activeTab ===
+                    'intro'
+                        ? 'bg-[#B3141F] text-white shadow-sm'
+                        : 'text-stone-600 hover:bg-stone-50'}"
+                >
+                    <BookOpen size={16} />
+                    How it works
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    id="tab-demo"
+                    aria-selected={activeTab === 'demo'}
+                    aria-controls="panel-demo"
+                    onclick={() => selectTab('demo')}
+                    class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition {activeTab ===
+                    'demo'
+                        ? 'bg-[#B3141F] text-white shadow-sm'
+                        : 'text-stone-600 hover:bg-stone-50'}"
+                >
+                    <Play size={16} />
+                    Live demo
+                </button>
             </div>
-        {/if}
+            <p class="text-xs text-stone-500">
+                {activeTab === 'intro'
+                    ? 'New here? Here is the whole flow in pictures.'
+                    : 'Stellar testnet only · no real funds · disposable demo wallets'}
+            </p>
+        </div>
 
-        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {#if activeTab === 'intro'}
+            <div
+                id="panel-intro"
+                role="tabpanel"
+                aria-labelledby="tab-intro"
+                class="space-y-6"
+            >
+                <!-- Hero + visual flow diagram -->
+                <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm md:p-8">
+                    <p class="text-xs font-bold uppercase tracking-wide text-[#B3141F]">
+                        How it works
+                    </p>
+                    <h2 class="mt-1 max-w-3xl text-2xl font-bold text-stone-900 md:text-3xl">
+                        What is DealBond?
+                    </h2>
+                    <p class="mt-2 text-sm font-bold text-stone-800 md:text-base">
+                        Your agent makes the deal. Stellar makes sure both sides keep it.
+                    </p>
+                    <p class="mt-1 max-w-3xl text-sm leading-relaxed text-stone-600">
+                        Two AI assistants agree on a purchase. You approve a plain-language deal.
+                        Your payment and the store's 20% guarantee stay locked until delivery is
+                        proven — or come back to you if the deadline passes.
+                    </p>
+
+                    <div
+                        class="mt-6 rounded-2xl bg-[#FAF7F2] p-4 md:p-6"
+                        aria-label="DealBond flow diagram"
+                    >
+                        <div class="grid items-stretch gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
+                            <div class="rounded-2xl border border-stone-200 bg-white p-4">
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-[#F2B84B]"
+                                    >
+                                        <MessagesSquare size={20} />
+                                    </span>
+                                    <span class="text-xs font-bold text-[#B3141F]">1 · Negotiate</span>
+                                </div>
+                                <p class="mt-2 text-sm font-bold text-stone-900">
+                                    Assistants negotiate
+                                </p>
+                                <p class="mt-1 text-xs text-stone-600">
+                                    Inside the store's rules and your spending cap.
+                                </p>
+                            </div>
+                            <div class="hidden items-center justify-center text-stone-400 md:flex">
+                                <ArrowRight size={22} />
+                            </div>
+                            <div class="rounded-2xl border border-stone-200 bg-white p-4">
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-[#B3141F] text-white"
+                                    >
+                                        <Handshake size={20} />
+                                    </span>
+                                    <span class="text-xs font-bold text-[#B3141F]">2 · Approve</span>
+                                </div>
+                                <p class="mt-2 text-sm font-bold text-stone-900">You approve</p>
+                                <p class="mt-1 text-xs text-stone-600">
+                                    Readable deal: item, price, deadline, 20% guarantee, destination.
+                                </p>
+                            </div>
+                            <div class="hidden items-center justify-center text-stone-400 md:flex">
+                                <ArrowRight size={22} />
+                            </div>
+                            <div class="rounded-2xl border border-stone-200 bg-white p-4">
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-[#F2B84B] text-[#1F1A17]"
+                                    >
+                                        <Lock size={20} />
+                                    </span>
+                                    <span class="text-xs font-bold text-[#B3141F]">3 · Lock</span>
+                                </div>
+                                <p class="mt-2 text-sm font-bold text-stone-900">
+                                    Escrow locks both sides
+                                </p>
+                                <p class="mt-1 text-xs text-stone-600">
+                                    Your payment + the store's 20% guarantee, in one contract.
+                                </p>
+                            </div>
+                        </div>
+
+                        <p class="mt-5 text-center text-[11px] font-bold uppercase tracking-wide text-stone-400">
+                            After the lock, one of two endings
+                        </p>
+                        <div class="mt-2 grid gap-3 md:grid-cols-2">
+                            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                                <div class="flex items-center gap-2">
+                                    <PackageCheck size={22} class="text-emerald-700" />
+                                    <p class="text-sm font-bold text-emerald-950">
+                                        4a · Delivery confirmed
+                                    </p>
+                                </div>
+                                <p class="mt-2 flex items-start gap-2 text-sm text-emerald-900">
+                                    <CircleCheck size={18} class="mt-0.5 flex-none text-emerald-700" />
+                                    Store's signed receipt + your "received" confirmation release the
+                                    payment; the store gets its guarantee back.
+                                </p>
+                            </div>
+                            <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4">
+                                <div class="flex items-center gap-2">
+                                    <Clock size={22} class="text-sky-700" />
+                                    <p class="text-sm font-bold text-sky-950">
+                                        4b · Deadline missed
+                                    </p>
+                                </div>
+                                <p class="mt-2 flex items-start gap-2 text-sm text-sky-900">
+                                    <RotateCcw size={18} class="mt-0.5 flex-none text-sky-700" />
+                                    No delivery in time: you get your payment back plus the store's
+                                    20% guarantee.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tools -->
+                <div>
+                    <h3 class="text-sm font-bold uppercase tracking-wide text-stone-500">
+                        Tools used
+                    </h3>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <div class="rounded-2xl border border-stone-200 bg-white p-4">
+                            <Globe size={22} class="text-[#B3141F]" />
+                            <p class="mt-2 text-sm font-bold text-stone-900">Stellar testnet</p>
+                            <p class="mt-1 text-xs text-stone-600">Practice network. No real funds.</p>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200 bg-white p-4">
+                            <Blocks size={22} class="text-[#B3141F]" />
+                            <p class="mt-2 text-sm font-bold text-stone-900">Soroban contract</p>
+                            <p class="mt-1 text-xs text-stone-600">
+                                One contract holds both locks: payment + guarantee.
+                            </p>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200 bg-white p-4">
+                            <Rocket size={22} class="text-[#B3141F]" />
+                            <p class="mt-2 text-sm font-bold text-stone-900">NearX Start Kit</p>
+                            <p class="mt-1 text-xs text-stone-600">The web app base we built on.</p>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200 bg-white p-4">
+                            <KeyRound size={22} class="text-[#B3141F]" />
+                            <p class="mt-2 text-sm font-bold text-stone-900">Passkey</p>
+                            <p class="mt-1 text-xs text-stone-600">
+                                No seed phrase. Start Kit sign-in base; the demo uses throwaway
+                                testnet wallets for now.
+                            </p>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200 bg-white p-4">
+                            <Send size={22} class="text-[#B3141F]" />
+                            <p class="mt-2 text-sm font-bold text-stone-900">OpenZeppelin relayer</p>
+                            <p class="mt-1 text-xs text-stone-600">
+                                Covers network fees when set; the demo works without it too.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Try both scenes -->
+                <div class="grid gap-4 lg:grid-cols-2">
+                    <div class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
+                        <div class="flex items-center gap-2">
+                            <PackageCheck size={22} class="text-emerald-700" />
+                            <h3 class="text-base font-bold text-stone-900">
+                                Scene A · Delivery confirmed
+                            </h3>
+                        </div>
+                        <ol class="mt-4 space-y-3 text-sm text-stone-700">
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">1</span>
+                                <span>Pick <strong>Delivery confirmed</strong>, keep the cap at 10 XLM, click <strong>Start negotiation</strong>.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">2</span>
+                                <span>Read the deal, click <strong>Approve and lock 10.00 XLM</strong> (or <strong>Decline</strong> — nothing locks).</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">3</span>
+                                <span>Click <strong>Store delivers and signs the receipt</strong>.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">4</span>
+                                <span>Click <strong>Confirm "received" and release payment</strong>.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">5</span>
+                                <span>See the receipt: item, store, amount, deal hash and transaction links.</span>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
+                        <div class="flex items-center gap-2">
+                            <Clock size={22} class="text-sky-700" />
+                            <h3 class="text-base font-bold text-stone-900">
+                                Scene B · Deadline missed · guarantee
+                            </h3>
+                        </div>
+                        <ol class="mt-4 space-y-3 text-sm text-stone-700">
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">1</span>
+                                <span>Pick <strong>Deadline missed · guarantee</strong>, keep the cap at 10 XLM, click <strong>Start negotiation</strong>.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">2</span>
+                                <span>Nothing locks yet: click <strong>Approve and lock 10.00 XLM</strong> (or <strong>Decline</strong>).</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">3</span>
+                                <span>Escrow is locked; the store does not deliver. A 20-second demo deadline counts down.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">4</span>
+                                <span>Refund is claimed automatically: 10.00 XLM + 2.00 XLM guarantee come back to you.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white">5</span>
+                                <span>See the refund receipt with deal hash and transaction links.</span>
+                            </li>
+                        </ol>
+                    </div>
+                </div>
+
+                <div
+                    class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#B3141F]/20 bg-white p-5 shadow-sm"
+                >
+                    <p class="flex items-start gap-2 text-sm text-stone-600">
+                        <FileCheck size={18} class="mt-0.5 flex-none text-[#B3141F]" />
+                        <span>
+                            <strong class="text-stone-800">Tip:</strong> set the cap to 9 XLM to see the
+                            assistant stop and ask you instead of going over your cap. Every step shows
+                            its testnet explorer link on screen as soon as it happens.
+                        </span>
+                    </p>
+                    <button
+                        type="button"
+                        onclick={() => selectTab('demo')}
+                        class="flex items-center gap-2 rounded-xl bg-[#B3141F] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#8F0F18]"
+                    >
+                        Open the live demo
+                        <ArrowRight size={16} />
+                    </button>
+                </div>
+            </div>
+        {:else}
+            <div
+                id="panel-demo"
+                role="tabpanel"
+                aria-labelledby="tab-demo"
+                class="space-y-6"
+            >
+                {#if error}
+                    <div
+                        role="alert"
+                        class="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-900 shadow-sm"
+                    >
+                        {error}
+                    </div>
+                {/if}
+
+        <div class="scroll-mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+
             <!-- LEFT: negotiation -->
             <section class="space-y-6">
                 <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
@@ -583,6 +920,24 @@
                             </div>
                         </div>
 
+                        <div class="mt-4 space-y-1.5 rounded-2xl border border-stone-200 bg-white p-4">
+                            <p class="text-xs font-bold uppercase tracking-wide text-stone-500">
+                                On Stellar testnet — live transaction links
+                            </p>
+                            {#each txLabels as item}
+                                {#if deal.tx[item.key]}
+                                    <a
+                                        href="{explorerTx}/{deal.tx[item.key]}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="block break-all text-sm font-medium text-[#B3141F] underline decoration-[#B3141F]/30 underline-offset-2 hover:decoration-[#B3141F]"
+                                    >
+                                        {item.label} ↗
+                                    </a>
+                                {/if}
+                            {/each}
+                        </div>
+
                         <!-- Actions per phase -->
                         {#if deal.status === 'open' && deal.scenario === 'delivered' && !deal.receiptHash}
                             <div class="mt-5 rounded-2xl border border-stone-200 bg-stone-50 p-4">
@@ -637,7 +992,12 @@
                         {#if deal.status === 'open' && deal.scenario === 'missed'}
                             <div class="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4">
                                 <p class="text-sm font-bold text-amber-950">
-                                    The store is not delivering in this scene
+                                    Escrow locked — in this scene the store does not deliver
+                                </p>
+                                <p class="mt-1 text-xs text-amber-900">
+                                    Locked after your approval: {deal.priceXlm} XLM from the buyer
+                                    (DealEscrow) + {deal.guaranteeXlm} XLM store guarantee
+                                    (ResponseBond).
                                 </p>
                                 {#if countdown !== null && countdown > 0}
                                     <p class="mt-1 text-sm text-amber-900">
@@ -767,7 +1127,9 @@
                     </div>
                 {/if}
             </section>
-        </div>
+            </div>
+            </div>
+        {/if}
 
         <footer class="pt-4 text-center text-xs text-stone-400">
             DealBond · testnet only, no real funds, no real keys · disposable demo wallets generated on
