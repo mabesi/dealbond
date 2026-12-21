@@ -1,12 +1,12 @@
 import { defineConfig } from '@caatinga/core';
 
 export default defineConfig({
-    project: 'start-kit',
+    project: 'dealbond',
     defaultNetwork: 'testnet',
     contracts: {
-        crowdfunding: {
-            path: './contracts/crowdfunding',
-            wasm: './target/wasm32v1-none/release/crowdfunding.wasm',
+        dealbond: {
+            path: './contracts/dealbond',
+            wasm: './target/wasm32v1-none/release/dealbond.wasm',
             dependsOn: [],
             deployArgs: {},
         },

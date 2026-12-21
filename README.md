@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <code>Status: Start Kit installed and tests green — no DealBond contract code yet; testnet only.</code>
+  <code>Status: end-to-end testnet demo working — contract tests green; testnet only.</code>
 </p>
 
 <p align="center">
@@ -83,35 +83,52 @@ on-chain, only hashes and amounts.
 
 ## Current status
 
-🚧 **Start Kit installed and tests green — no DealBond contract code yet.**
+✅ **End-to-end testnet demo working — contract tests green.**
 
 - Repository created on December 21, 2026, with this documentation
   structure from day one.
 - Build proposal [DB-001](docs/requests/DB-001-build-dealbond.md)
   records the scope and the decisions closed on December 21, 2026.
-- NearX Start Kit installed under `start-kit/` on December 21, 2026;
-  its contract, unit and Playwright tests pass
+- NearX Start Kit installed under `start-kit/` on December 21, 2026
   ([change 0006](docs/changes/0006-start-kit-installed-and-tests-green.md)).
-- Next step: build the minimum contract with the two locks and the deal
-  screen, aiming for an end-to-end demo on December 22, 2026.
+- **DealBond contract** deployed to Stellar testnet on December 21,
+  2026: one contract, two locks (`open_deal`, `submit_receipt`,
+  `confirm_received`, `claim_refund`), with 12 contract tests passing
+  ([change 0007](docs/changes/0007-contract-and-testnet-demo.md)).
+  Testnet contract:
+  [`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`](https://stellar.expert/explorer/testnet/contract/CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D).
+- **Demo** on `start-kit/`: two simulated assistants negotiate inside the
+  store's rules and the owner's spending cap; the owner approves a
+  readable agreement; both outcomes work end to end (confirmed delivery
+  releasing both locks, and missed deadline refunding the amount plus
+  the store's 20% guarantee); the receipt shows the deal hash and
+  transaction links. The demo runs with relayer-sponsored fees when
+  `PRIVATE_RELAYER_API_KEY` is set in `start-kit/.env`, and also works
+  without the relayer (direct submission from the disposable demo
+  wallets).
+- The demo uses disposable testnet wallets generated for each
+  negotiation; passkey sign-in is not wired into the demo flow yet.
+- Next step: polish, README refresh and clean-clone test on December
+  26–28, then submit on December 29 before 17:00 (America/Sao_Paulo).
 
 ## Running it
-
-The DealBond demo is not wired yet. The Start Kit base in `start-kit/`
-already runs its own checks:
 
 ```bash
 cd start-kit
 pnpm install
+cp .env.example .env     # optional: put PRIVATE_RELAYER_API_KEY here for sponsored fees
 cargo test --workspace   # contract tests
-pnpm test:unit           # unit tests (needs .env copied from .env.example)
-pnpm test:integration    # Playwright
+pnpm test:unit -- --run  # unit tests
+pnpm test:integration    # Playwright (builds and previews the app)
+pnpm dev                 # open http://localhost:5173
 ```
 
-The full demo commands (install, test, local demo) will land here once
-the deal screen is wired, verified from a clean clone. Planned base:
-NearX Start Kit, browser passkey (no seed phrase) and a sponsored-fee
-relayer, with the demo also working without the relayer as a fallback.
+Needs Rust with the `wasm32v1-none` target, Node 26, pnpm, and internet
+access for Stellar testnet RPC and Friendbot. The demo generates
+disposable buyer and store wallets per negotiation and funds them from
+the testnet Friendbot; only hashes and amounts go on-chain. The server
+reads the deployed contract id from `start-kit/caatinga.artifacts.json`
+(written by Caatinga, never hand-edited).
 
 ## Repository structure
 
@@ -122,7 +139,10 @@ relayer, with the demo also working without the relayer as a fallback.
 ├── AGENTS.md               Roles and rules for agents
 ├── .assistant/             Pointer to the coordination scheme
 ├── LICENSE                 MIT
-├── start-kit/              NearX Start Kit base (SvelteKit app + Soroban contract)
+├── start-kit/              NearX Start Kit base + DealBond demo
+│   ├── contracts/dealbond/ Soroban contract (DealEscrow + ResponseBond) and tests
+│   ├── src/                SvelteKit demo screen and server orchestration
+│   └── caatinga.*          Deploy config and testnet contract id (written by Caatinga)
 └── docs/
     ├── README.md           How project control works here
     ├── requests/           Numbered proposals (DB-001, DB-002, ...)

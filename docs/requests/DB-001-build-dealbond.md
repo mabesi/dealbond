@@ -11,6 +11,12 @@
   its tests until green). Claimed and completed by the implementation
   agent; see
   [`docs/changes/0006-start-kit-installed-and-tests-green.md`](../changes/0006-start-kit-installed-and-tests-green.md).
+- 2026-12-21 — Build order step 2 (minimum contract with the two locks
+  and the deal screen wired) brought forward from December 22 by owner
+  authorization and completed, together with the December 23 items
+  (missed-deadline scene, spending cap, deal hash on the receipt).
+  Claimed and completed by the implementation agent; see
+  [`docs/changes/0007-contract-and-testnet-demo.md`](../changes/0007-contract-and-testnet-demo.md).
 
 ## What
 

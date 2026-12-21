@@ -1,0 +1,419 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+
+import {
+    STORE_RULES,
+    type BalanceView,
+    type DealView,
+    type NegotiationResponse,
+    type Scenario,
+} from '#lib/dealbond/rules.js';
+import { formatXlm, getContractId, NATIVE_TOKEN_CONTRACT, xlmToStroops } from './config.js';
+import { canonicalDeal, deadlineFor, negotiate, type NegotiationOutcome } from './negotiation.js';
+import {
+    ContractCallError,
+    fundDisposableAccount,
+    invokeContract,
+    readTokenBalance,
+    type SubmissionMode,
+} from './stellar.js';
+
+export type SessionDeal = {
+    id: number;
+    item: string;
+    scenario: Scenario;
+    priceXlm: number;
+    guaranteeXlm: number;
+    deadline: number;
+    dealHash: string;
+    status: 'open' | 'released' | 'refunded';
+    receiptHash: string | null;
+    receiptSignature: string | null;
+    receiptText: string | null;
+    receiptSubmitted: boolean;
+    tx: {
+        open?: string;
+        receipt?: string;
+        release?: string;
+        refund?: string;
+    };
+    modes: SubmissionMode[];
+};
+
+export type DemoSession = {
+    id: string;
+    buyer: Keypair;
+    store: Keypair;
+    funded: boolean;
+    negotiation: {
+        capXlm: number;
+        scenario: Scenario;
+        outcome: NegotiationOutcome;
+    } | null;
+    deal: SessionDeal | null;
+};
+
+const globalStore = globalThis as unknown as {
+    __dealbondSessions?: Map<string, DemoSession>;
+};
+
+function sessionMap(): Map<string, DemoSession> {
+    if (!globalStore.__dealbondSessions) {
+        globalStore.__dealbondSessions = new Map();
+    }
+    return globalStore.__dealbondSessions;
+}
+
+export function getSession(id: string | undefined): DemoSession | undefined {
+    if (!id) return undefined;
+    return sessionMap().get(id);
+}
+
+function saveSession(session: DemoSession): void {
+    const map = sessionMap();
+    map.set(session.id, session);
+    if (map.size > 40) {
+        const oldest = map.keys().next().value;
+        if (oldest) map.delete(oldest);
+    }
+}
+
+export function validateCap(capXlm: unknown): number {
+    if (typeof capXlm !== 'number' || !Number.isFinite(capXlm)) {
+        throw new ContractCallError('INVALID_CAP');
+    }
+    if (capXlm <= 0 || capXlm > 10_000) {
+        throw new ContractCallError('INVALID_CAP');
+    }
+    return Math.round(capXlm * 100) / 100;
+}
+
+export function validateScenario(scenario: unknown): Scenario {
+    if (scenario !== 'delivered' && scenario !== 'missed') {
+        throw new ContractCallError('INVALID_SCENARIO');
+    }
+    return scenario;
+}
+
+export type StartNegotiationResult = {
+    sessionId: string;
+    response: NegotiationResponse & {
+        addresses: { buyer: string; store: string };
+        approval: {
+            amountXlm: string;
+            guaranteeXlm: string;
+            destinationLabel: string;
+            destinationAddress: string;
+            deadlineLabel: string;
+            plainLines: string[];
+        } | null;
+    };
+};
+
+export function startNegotiation(capRaw: unknown, scenarioRaw: unknown): StartNegotiationResult {
+    const capXlm = validateCap(capRaw);
+    const scenario = validateScenario(scenarioRaw);
+    const outcome = negotiate(capXlm, scenario);
+
+    const session: DemoSession = {
+        id: randomUUID(),
+        buyer: Keypair.random(),
+        store: Keypair.random(),
+        funded: false,
+        negotiation: { capXlm, scenario, outcome },
+        deal: null,
+    };
+    saveSession(session);
+
+    const price = formatXlm(xlmToStroops(outcome.priceXlm));
+    const guarantee = formatXlm(xlmToStroops(outcome.guaranteeXlm));
+    const buyerAddress = session.buyer.publicKey();
+    const storeAddress = session.store.publicKey();
+
+    const approval = outcome.agreed
+        ? {
+              amountXlm: price,
+              guaranteeXlm: guarantee,
+              destinationLabel: "the store assistant's wallet",
+              destinationAddress: storeAddress,
+              deadlineLabel: outcome.deadlineLabel,
+              plainLines: [
+                  `You are approving a payment of ${price} XLM for the ${STORE_RULES.item}.`,
+                  `The money goes to the store assistant's wallet (${storeAddress.slice(0, 6)}…${storeAddress.slice(-4)}).`,
+                  `The store assistant locks ${guarantee} XLM (${STORE_RULES.guaranteePercent}%) as a guarantee in the same escrow.`,
+                  `Delivery deadline: ${outcome.deadlineLabel}.`,
+                  `When delivery is confirmed with the store's signed receipt and your "received" confirmation, the store receives ${price} XLM and gets its ${guarantee} XLM guarantee back.`,
+                  `If the deadline passes without confirmed delivery, you get ${price} XLM plus the store's ${guarantee} XLM guarantee back.`,
+              ],
+          }
+        : null;
+
+    return {
+        sessionId: session.id,
+        response: {
+            ok: true,
+            outcome: {
+                capXlm: outcome.capXlm,
+                scenario: outcome.scenario,
+                messages: outcome.messages,
+                agreed: outcome.agreed,
+                needsCapApproval: outcome.needsCapApproval,
+                priceXlm: outcome.priceXlm,
+                guaranteeXlm: outcome.guaranteeXlm,
+                deadlineSeconds: outcome.deadlineSeconds,
+                deadlineLabel: outcome.deadlineLabel,
+            },
+            addresses: { buyer: buyerAddress, store: storeAddress },
+            approval,
+        },
+    };
+}
+
+function sha256Hex(text: string): string {
+    return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+function bytes32(hex: string): Buffer {
+    const buf = Buffer.from(hex, 'hex');
+    if (buf.length !== 32) throw new Error('expected 32-byte hash');
+    return buf;
+}
+
+function u64(value: number | bigint) {
+    return nativeToScVal(BigInt(value), { type: 'u64' });
+}
+
+function i128(value: bigint) {
+    return nativeToScVal(value, { type: 'i128' });
+}
+
+function scBytes(hex: string) {
+    return xdr.ScVal.scvBytes(bytes32(hex));
+}
+
+function addressScVal(address: string) {
+    return new Address(address).toScVal();
+}
+
+export async function approveDeal(session: DemoSession): Promise<DealView> {
+    const negotiation = session.negotiation;
+    if (!negotiation) throw new ContractCallError('NO_NEGOTIATION');
+    if (session.deal) throw new ContractCallError('ALREADY_OPENED');
+
+    // Re-derive the agreement from the owner's cap and store rules; never
+    // trust a price coming from the browser.
+    const outcome = negotiate(negotiation.capXlm, negotiation.scenario);
+    if (!outcome.agreed) throw new ContractCallError('CAP_BLOCKED');
+
+    if (!session.funded) {
+        try {
+            await Promise.all([
+                fundDisposableAccount(session.buyer.publicKey()),
+                fundDisposableAccount(session.store.publicKey()),
+            ]);
+        } catch (err) {
+            console.error('[dealbond] funding demo wallets failed:', err);
+            throw new ContractCallError('FRIENDBOT_BUSY');
+        }
+        session.funded = true;
+    }
+
+    const deadlineInfo = deadlineFor(negotiation.scenario);
+    const deadline = Math.floor(Date.now() / 1000) + deadlineInfo.seconds;
+    const priceStroops = xlmToStroops(outcome.priceXlm);
+    const guaranteeStroops = xlmToStroops(outcome.guaranteeXlm);
+    const buyerAddress = session.buyer.publicKey();
+    const storeAddress = session.store.publicKey();
+
+    const canonical = canonicalDeal({
+        item: STORE_RULES.item,
+        priceStroops: priceStroops.toString(),
+        guaranteeStroops: guaranteeStroops.toString(),
+        buyer: buyerAddress,
+        store: storeAddress,
+        deadline,
+        token: NATIVE_TOKEN_CONTRACT,
+    });
+    const dealHash = sha256Hex(canonical);
+
+    const result = await invokeContract({
+        method: 'open_deal',
+        args: [
+            addressScVal(buyerAddress),
+            addressScVal(storeAddress),
+            addressScVal(NATIVE_TOKEN_CONTRACT),
+            i128(priceStroops),
+            u64(deadline),
+            scBytes(dealHash),
+        ],
+        source: session.buyer,
+        signers: [session.store],
+    });
+
+    const dealId = Number(result.retval);
+    if (!Number.isInteger(dealId) || dealId <= 0) {
+        throw new ContractCallError('Could not read the opened deal id');
+    }
+
+    session.deal = {
+        id: dealId,
+        item: STORE_RULES.item,
+        scenario: negotiation.scenario,
+        priceXlm: outcome.priceXlm,
+        guaranteeXlm: outcome.guaranteeXlm,
+        deadline,
+        dealHash,
+        status: 'open',
+        receiptHash: null,
+        receiptSignature: null,
+        receiptText: null,
+        receiptSubmitted: false,
+        tx: { open: result.hash },
+        modes: [result.mode],
+    };
+
+    return buildDealView(session);
+}
+
+export async function deliverReceipt(session: DemoSession): Promise<DealView> {
+    const deal = session.deal;
+    if (!deal) throw new ContractCallError('NO_DEAL');
+    if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
+    if (deal.scenario !== 'delivered') throw new ContractCallError('DELIVERY_NOT_SIMULATED');
+    if (deal.receiptSubmitted) throw new ContractCallError('RECEIPT_ALREADY_SUBMITTED');
+
+    const receipt = {
+        receipt: 'DealBond delivery receipt',
+        version: 1,
+        dealId: deal.id,
+        dealHash: deal.dealHash,
+        item: deal.item,
+        priceStroops: xlmToStroops(deal.priceXlm).toString(),
+        guaranteeStroops: xlmToStroops(deal.guaranteeXlm).toString(),
+        buyer: session.buyer.publicKey(),
+        store: session.store.publicKey(),
+        deliveredAt: Math.floor(Date.now() / 1000),
+    };
+    const receiptText = JSON.stringify(receipt);
+    const receiptHash = sha256Hex(receiptText);
+    const signature = Buffer.from(
+        session.store.sign(Buffer.from(receiptText, 'utf8')),
+    ).toString('hex');
+
+    const result = await invokeContract({
+        method: 'submit_receipt',
+        args: [u64(deal.id), scBytes(receiptHash)],
+        source: session.store,
+    });
+
+    deal.receiptHash = receiptHash;
+    deal.receiptSignature = signature;
+    deal.receiptText = receiptText;
+    deal.receiptSubmitted = true;
+    deal.tx.receipt = result.hash;
+    deal.modes.push(result.mode);
+    return buildDealView(session);
+}
+
+export async function confirmReceived(session: DemoSession): Promise<DealView> {
+    const deal = session.deal;
+    if (!deal) throw new ContractCallError('NO_DEAL');
+    if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
+    if (!deal.receiptSubmitted) throw new ContractCallError('RECEIPT_MISSING');
+
+    const result = await invokeContract({
+        method: 'confirm_received',
+        args: [u64(deal.id)],
+        source: session.buyer,
+    });
+
+    deal.status = 'released';
+    deal.tx.release = result.hash;
+    deal.modes.push(result.mode);
+    return buildDealView(session);
+}
+
+export async function claimRefund(session: DemoSession): Promise<DealView> {
+    const deal = session.deal;
+    if (!deal) throw new ContractCallError('NO_DEAL');
+    if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
+
+    // Ledger time advances with the network clock and can trail wall-clock
+    // time by a few seconds. Wait out the deadline, then retry briefly if the
+    // contract still says the deadline has not passed.
+    const now = Math.floor(Date.now() / 1000);
+    if (now <= deal.deadline + 1) {
+        await new Promise((resolve) => setTimeout(resolve, (deal.deadline + 2 - now) * 1000));
+    }
+
+    let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+            result = await invokeContract({
+                method: 'claim_refund',
+                args: [u64(deal.id)],
+                source: session.buyer,
+            });
+            break;
+        } catch (err) {
+            if (err instanceof ContractCallError && err.contractCode === 6 && attempt < 7) {
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                continue;
+            }
+            throw err;
+        }
+    }
+    if (!result) throw new ContractCallError('SUBMIT_FAILED');
+
+    deal.status = 'refunded';
+    deal.tx.refund = result.hash;
+    deal.modes.push(result.mode);
+    return buildDealView(session);
+}
+
+async function readBalances(session: DemoSession): Promise<BalanceView> {
+    const deal = session.deal;
+    const [buyer, store] = await Promise.all([
+        readTokenBalance(session.buyer.publicKey()),
+        readTokenBalance(session.store.publicKey()),
+    ]);
+    const locked =
+        deal && deal.status === 'open'
+            ? xlmToStroops(deal.priceXlm) + xlmToStroops(deal.guaranteeXlm)
+            : 0n;
+    return {
+        buyerXlm: formatXlm(buyer),
+        storeXlm: formatXlm(store),
+        lockedXlm: formatXlm(locked),
+    };
+}
+
+export async function buildDealView(session: DemoSession): Promise<DealView> {
+    const deal = session.deal;
+    if (!deal) throw new ContractCallError('NO_DEAL');
+    const contractId = getContractId();
+    const balances = await readBalances(session);
+    const firstMode = deal.modes[0] ?? 'direct';
+    const txMode = deal.modes.every((m) => m === firstMode) ? firstMode : 'mixed';
+
+    return {
+        id: deal.id,
+        item: deal.item,
+        priceXlm: formatXlm(xlmToStroops(deal.priceXlm)),
+        guaranteeXlm: formatXlm(xlmToStroops(deal.guaranteeXlm)),
+        deadline: deal.deadline,
+        deadlineIso: new Date(deal.deadline * 1000).toISOString(),
+        dealHash: deal.dealHash,
+        status: deal.status,
+        scenario: deal.scenario,
+        buyerAddress: session.buyer.publicKey(),
+        storeAddress: session.store.publicKey(),
+        contractId,
+        receiptHash: deal.receiptHash,
+        receiptSignature: deal.receiptSignature,
+        receiptText: deal.receiptText,
+        tx: deal.tx,
+        txMode,
+        balances,
+    };
+}
