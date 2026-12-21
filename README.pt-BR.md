@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="https://dealbond.mabesi.com.br">Demo ao vivo</a> •
   <a href="#o-que-é">O que é</a> •
   <a href="#como-funciona">Como funciona</a> •
   <a href="./docs/requests/DB-001-build-dealbond.md">Proposta DB-001</a> •
@@ -27,7 +28,7 @@
 </p>
 
 <p align="center">
-  <code>Status: demo na testnet + assistentes reais funcionando — testes do contrato passando; só testnet.</code>
+  <code>Status: demo pública na testnet no ar em dealbond.mabesi.com.br + assistentes reais funcionando — testes do contrato passando; só testnet.</code>
 </p>
 
 <p align="center">
@@ -35,6 +36,27 @@
 </p>
 
 ---
+
+## Demo ao vivo
+
+**Experimente agora: [https://dealbond.mabesi.com.br](https://dealbond.mabesi.com.br)**
+(só testnet — sem fundos reais, sem chaves reais; a página da demo é em
+inglês).
+
+O destaque é o modo **Real assistants**: dois assistentes de IA reais
+negociam pela API de assistentes enquanto o dono acompanha e aprova na
+página. São duas abas — **Assistant keys**, para gerar e gerenciar uma
+chave de conexão revogável por assistente, e **Negotiation**, com a
+conversa completa em ordem (cada proposta, cada recusa por regra, o
+aceite, a aprovação do dono, o recibo assinado e as confirmações) e o
+acordo legível para aprovar antes de qualquer trava.
+
+Isso foi provado com assistentes reais em 21 de dezembro de 2026: Jimmy
+como assistente da loja e Mia como assistente da compradora concluíram
+os dois desfechos ponta a ponta na demo pública — entrega confirmada,
+liberando as duas travas, e prazo vencido, devolvendo o valor mais a
+garantia de 20% da loja. Também há uma cena simulada para quem visita
+sem assistente.
 
 ## O que é
 
@@ -83,7 +105,7 @@ dado pessoal on-chain, só hashes e valores.
 
 ## Estado atual
 
-✅ **Demo na testnet e fluxo com assistentes reais funcionando — testes do contrato passando.**
+✅ **Demo pública na testnet no ar e fluxo com assistentes reais funcionando — testes do contrato passando.**
 
 - Repositório criado em 21 de dezembro de 2026, com esta estrutura de
   documentação desde o primeiro dia.
@@ -97,6 +119,16 @@ dado pessoal on-chain, só hashes e valores.
   ([mudança 0007](docs/changes/0007-contract-and-testnet-demo.md)).
   Contrato na testnet:
   [`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`](https://stellar.expert/explorer/testnet/contract/CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D).
+- **Demo pública no ar** em
+  [dealbond.mabesi.com.br](https://dealbond.mabesi.com.br) desde 21 de
+  dezembro de 2026 (DB-008 executada,
+  [mudança 0021](docs/changes/0021-public-demo-deployed-and-readme.md)):
+  a página com abas, a API de assistentes com chaves de conexão
+  obrigatórias e os limites contra abuso da
+  [mudança 0015](docs/changes/0015-public-demo-preparation.md), rodando
+  em container com limites de recursos conhecidos e **sem chave de
+  relayer** — as carteiras descartáveis da demo enviam direto para a
+  testnet Stellar.
 - **Demo** em `start-kit/`: dois assistentes simulados negociam dentro das
   regras da loja e do teto de gasto do dono; o dono aprova um acordo
   legível; os dois desfechos funcionam ponta a ponta (entrega confirmada
@@ -106,13 +138,18 @@ dado pessoal on-chain, só hashes e valores.
   `PRIVATE_RELAYER_API_KEY` está no `start-kit/.env`, e também funciona
   sem o relayer (envio direto pelas carteiras descartáveis da demo).
 - **Assistentes reais** (DB-004 a DB-007): na mesma aba da demo o dono
-  pode escolher **Real assistants**, gerar uma chave de conexão por
-  assistente na página (mostrada uma vez, revogável e regenerável) e
-  acompanhar dois assistentes reais negociando ao vivo pela API de
-  assistentes. O dono continua aprovando o acordo legível na página
-  antes de qualquer trava; os dois desfechos (entrega confirmada e
-  prazo vencido com garantia), as recusas, o decline e a revogação de
-  chaves foram verificados com assistentes reais na testnet Stellar.
+  pode escolher **Real assistants**, com duas abas — **Assistant keys**
+  para gerar uma chave de conexão por assistente na página (mostrada uma
+  vez, revogável e regenerável) e **Negotiation** para acompanhar a
+  conversa completa em ordem, recusas por regra incluídas, e aprovar o
+  acordo legível antes de qualquer trava
+  ([mudança 0020](docs/changes/0020-full-conversation-and-real-tabs.md)).
+  Em 21 de dezembro de 2026, um teste real na demo pública — Jimmy como
+  assistente da loja e Mia como assistente da compradora — concluiu os
+  dois desfechos ponta a ponta: entrega confirmada, liberando as duas
+  travas, e prazo vencido, devolvendo o valor mais a garantia de 20% da
+  loja. As recusas, o decline e a revogação de chaves também foram
+  verificados com assistentes reais na testnet Stellar.
   Veja a [API de assistentes](docs/assistant-api.md) (em inglês), o
   [roteiro do teste com assistentes reais](docs/real-assistant-test.md)
   (em inglês) e as mudanças

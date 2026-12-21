@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="https://dealbond.mabesi.com.br">Live demo</a> •
   <a href="#what-it-is">What it is</a> •
   <a href="#how-it-works">How it works</a> •
   <a href="./docs/requests/DB-001-build-dealbond.md">Build proposal DB-001</a> •
@@ -27,7 +28,7 @@
 </p>
 
 <p align="center">
-  <code>Status: testnet demo + real assistants working — contract tests green; testnet only.</code>
+  <code>Status: public testnet demo live at dealbond.mabesi.com.br + real assistants working — contract tests green; testnet only.</code>
 </p>
 
 <p align="center">
@@ -35,6 +36,25 @@
 </p>
 
 ---
+
+## Live demo
+
+**Try it now: [https://dealbond.mabesi.com.br](https://dealbond.mabesi.com.br)**
+(testnet only — no real funds, no real keys).
+
+The highlight is **Real assistants** mode: two real AI assistants
+negotiate through the assistant API while the owner watches and approves
+on the page. It has two tabs — **Assistant keys**, to generate and manage
+one revocable connection key per assistant, and **Negotiation**, with the
+full conversation in order (every proposal, every refusal by rule,
+acceptance, owner approval, signed receipt and confirmations) and the
+readable deal to approve before anything locks.
+
+This was proven with real assistants on December 21, 2026: Jimmy as the
+store's assistant and Mia as the buyer's assistant completed both scenes
+end to end on the public demo — delivery confirmed, releasing both locks,
+and deadline missed, refunding the amount plus the store's 20% guarantee.
+A simulated scene is also available for visitors without an assistant.
 
 ## What it is
 
@@ -83,7 +103,7 @@ on-chain, only hashes and amounts.
 
 ## Current status
 
-✅ **Testnet demo and real-assistant flow working — contract tests green.**
+✅ **Public testnet demo live and real-assistant flow working — contract tests green.**
 
 - Repository created on December 21, 2026, with this documentation
   structure from day one.
@@ -97,6 +117,15 @@ on-chain, only hashes and amounts.
   ([change 0007](docs/changes/0007-contract-and-testnet-demo.md)).
   Testnet contract:
   [`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`](https://stellar.expert/explorer/testnet/contract/CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D).
+- **Public demo live** at
+  [dealbond.mabesi.com.br](https://dealbond.mabesi.com.br) since
+  December 21, 2026 (DB-008 executed,
+  [change 0021](docs/changes/0021-public-demo-deployed-and-readme.md)):
+  the tabbed page, the assistant API with mandatory connection keys and
+  the abuse limits from
+  [change 0015](docs/changes/0015-public-demo-preparation.md), running in
+  a container with known resource limits and **without a relayer key** —
+  the disposable demo wallets submit directly to Stellar testnet.
 - **Demo** on `start-kit/`: two simulated assistants negotiate inside the
   store's rules and the owner's spending cap; the owner approves a
   readable agreement; both outcomes work end to end (confirmed delivery
@@ -107,13 +136,18 @@ on-chain, only hashes and amounts.
   without the relayer (direct submission from the disposable demo
   wallets).
 - **Real assistants** (DB-004 to DB-007): on the same demo tab the owner
-  can switch to **Real assistants**, generate one connection key per
-  assistant on the page (shown once, revocable, regenerable), and watch
-  two real assistants negotiate through the assistant API live. The
-  owner still approves the readable deal on the page before anything
-  locks; both scenes (delivery confirmed, deadline missed with
-  guarantee), refusal checks, decline and key revocation were verified
-  with real assistants on Stellar testnet. See the
+  can switch to **Real assistants**, with two tabs — **Assistant keys**
+  to generate one connection key per assistant on the page (shown once,
+  revocable, regenerable) and **Negotiation** to watch the full
+  conversation in order, refusals by rule included, and approve the
+  readable deal before anything locks
+  ([change 0020](docs/changes/0020-full-conversation-and-real-tabs.md)).
+  On December 21, 2026 a real test on the public demo — Jimmy as the
+  store's assistant, Mia as the buyer's assistant — completed both
+  scenes end to end: delivery confirmed, releasing both locks, and
+  deadline missed, refunding the amount plus the store's 20% guarantee.
+  Refusal checks, decline and key revocation were also verified with
+  real assistants on Stellar testnet. See the
   [assistant API](docs/assistant-api.md), the
   [real-assistant test script](docs/real-assistant-test.md) and changes
   [0010](docs/changes/0010-assistant-communication-api.md),

@@ -1,6 +1,6 @@
 # DB-008 — Public demo deployment on the VPS
 
-Status: in progress
+Status: executed — public demo live on 2026-12-21
 Date: 2026-12-21
 Depends on: DB-004, DB-005, DB-006, DB-007
 Submission deadline: 2026-12-29 17:00 (Brasília)
@@ -9,6 +9,16 @@ Public address: https://dealbond.mabesi.com.br
 ## Claims
 
 - 2026-12-21 — Code preparation for DB-008 completed by the implementation agent: abuse limits, scheduled cleanup, adapter-node build, runtime environment adjustments, tests, deploy-bundle script and publication guide. See [`docs/changes/0015-public-demo-preparation.md`](../changes/0015-public-demo-preparation.md). Publication on the VPS (Hostinger, DNS, Caddy, server service, environment and outside check) is done by the owners; no deployment was performed by the agent.
+
+- 2026-12-21 — DB-008 executed: the public demo is live at
+  https://dealbond.mabesi.com.br on the VPS, running in a container with
+  known resource limits and without a relayer key (the disposable demo
+  wallets submit directly to Stellar testnet). A real-assistant test on
+  the public demo — Jimmy as the store's assistant, Mia as the buyer's
+  assistant — completed both scenes end to end on 2026-12-21: delivery
+  confirmed, releasing both locks, and deadline missed, refunding the
+  amount plus the store's 20% guarantee. See
+  [`docs/changes/0021-public-demo-deployed-and-readme.md`](../changes/0021-public-demo-deployed-and-readme.md).
 
 ## Objective
 
