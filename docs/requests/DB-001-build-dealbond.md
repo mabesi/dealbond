@@ -1,9 +1,14 @@
 # DB-001 — Build DealBond: DealEscrow + ResponseBond on Stellar testnet
 
-- **Status:** approved
+- **Status:** in progress
 - **Date:** 2026-12-21
 - **Context:** Stellar Hacks: Full Orbit hackathon, submission by
   December 29, 2026, 17:00 (America/Sao_Paulo). Testnet only.
+
+## Claims
+
+- 2026-12-21 — Build order step 1 (clone the Start Kit, install, run
+  its tests until green). Claimed by the implementation agent.
 
 ## What
 
