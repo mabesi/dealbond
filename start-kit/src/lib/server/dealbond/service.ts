@@ -42,6 +42,7 @@ export type SessionDeal = {
 
 export type DemoSession = {
     id: string;
+    createdAt: number;
     buyer: Keypair;
     store: Keypair;
     funded: boolean;
@@ -117,6 +118,7 @@ export function startNegotiation(capRaw: unknown, scenarioRaw: unknown): StartNe
 
     const session: DemoSession = {
         id: randomUUID(),
+        createdAt: Date.now(),
         buyer: Keypair.random(),
         store: Keypair.random(),
         funded: false,
@@ -429,4 +431,17 @@ export async function buildDealView(session: DemoSession): Promise<DealView> {
         txMode,
         balances,
     };
+}
+
+/** Scheduled cleanup of old simulation sessions (kept for two hours). */
+export function pruneSessions(now = Date.now()): number {
+    const map = sessionMap();
+    let removed = 0;
+    for (const [id, session] of map) {
+        if (now - session.createdAt > 2 * 60 * 60 * 1000) {
+            map.delete(id);
+            removed += 1;
+        }
+    }
+    return removed;
 }

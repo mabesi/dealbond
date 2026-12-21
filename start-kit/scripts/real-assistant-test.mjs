@@ -37,7 +37,9 @@ function assert(condition, message) {
 async function api(path, { method = 'GET', key, body } = {}) {
     const headers = {};
     if (key) headers.Authorization = `Bearer ${key}`;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // SvelteKit's CSRF protection requires a JSON content type on writes,
+    // even when the body is empty.
+    if (method !== 'GET') headers['Content-Type'] = 'application/json';
     const res = await fetch(`${BASE}${path}`, {
         method,
         headers,

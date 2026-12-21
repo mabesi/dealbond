@@ -22,6 +22,7 @@ type Assistant = {
     createdAt: number;
     lastUsedAt: number | null;
     keyHash: string | null;
+    revokedAt: number | null;
 };
 
 type AssistantStore = {
@@ -97,6 +98,7 @@ export function createAssistant(
         createdAt: Date.now(),
         lastUsedAt: null,
         keyHash,
+        revokedAt: null,
     };
     store().byId.set(assistant.id, assistant);
     store().byKeyHash.set(keyHash, assistant.id);
@@ -111,6 +113,7 @@ export function regenerateAssistantKey(assistantId: string): { assistant: RealAs
     const keyHash = hashKey(key);
     assistant.keyHash = keyHash;
     assistant.active = true;
+    assistant.revokedAt = null;
     store().byKeyHash.set(keyHash, assistant.id);
     return { assistant: toSummary(assistant), key };
 }
@@ -121,6 +124,7 @@ export function revokeAssistant(assistantId: string): RealAssistantSummary {
     if (assistant.keyHash) store().byKeyHash.delete(assistant.keyHash);
     assistant.keyHash = null;
     assistant.active = false;
+    assistant.revokedAt = Date.now();
     return toSummary(assistant);
 }
 
@@ -155,3 +159,22 @@ export function authenticateAssistant(authorizationHeader: string | null): Assis
 }
 
 export type AuthenticatedAssistant = ReturnType<typeof authenticateAssistant>;
+
+/** Scheduled cleanup: revoked keys after 1 hour, never-used active keys after 24 hours. */
+export function pruneAssistants(now = Date.now()): number {
+    const s = store();
+    let removed = 0;
+    const hour = 60 * 60 * 1000;
+    for (const [id, assistant] of s.byId) {
+        const staleRevoked =
+            !assistant.active && assistant.revokedAt !== null && now - assistant.revokedAt > hour;
+        const neverUsed =
+            assistant.active && assistant.lastUsedAt === null && now - assistant.createdAt > 24 * hour;
+        if (staleRevoked || neverUsed) {
+            if (assistant.keyHash) s.byKeyHash.delete(assistant.keyHash);
+            s.byId.delete(id);
+            removed += 1;
+        }
+    }
+    return removed;
+}

@@ -42,8 +42,12 @@ key, with an unknown key, or with a revoked key is refused with `401`.
 
 The web page uses owner endpoints under `/api/owner` (assistant keys
 generation/revocation, negotiation list, approve/decline, confirm
-"received", refund). They are the local demo's owner surface and are not
-meant to be exposed publicly as-is.
+"received", refund). On the public demo they are the page's owner
+surface and are rate-limited per IP.
+
+Send `Content-Type: application/json` on every `POST`/`PUT`/`PATCH`
+request, even when the body is empty (`{}`); the framework's CSRF
+protection refuses form-like or untyped writes.
 
 ## Flow
 
@@ -105,6 +109,22 @@ Errors return `{ ok: false, code, message }` with an HTTP status. The
 | `OWNER_APPROVAL_REQUIRED`, `APPROVAL_MISMATCH` | 400 / 409 | Owner approval missing or not matching the frozen deal |
 | `DEADLINE_PASSED` | 409 | Deadline already passed for this action |
 | `FRIENDBOT_BUSY` | 503 | Testnet faucet could not fund the disposable demo wallets right now |
+| `RATE_LIMITED` | 429 | Too many requests; wait `retryAfterSeconds` (also in `Retry-After`) |
+| `TOO_MANY_OPEN_NEGOTIATIONS` | 429 | The public demo reached its cap of concurrent open negotiations |
+| `PAYLOAD_TOO_LARGE` | 413 | Request body above 16 KB |
+
+## Public demo limits
+
+The public demo applies basic abuse limits in memory, with clear `429`
+answers and a `Retry-After` header instead of silent drops:
+
+- rate limits per IP and per connection key on negotiation opening,
+  proposals, key generation and other writes;
+- a cap of 20 concurrent open negotiations
+  (`TOO_MANY_OPEN_NEGOTIATIONS`);
+- request bodies above 16 KB are refused with `413 PAYLOAD_TOO_LARGE`;
+- stale negotiations and unused/revoked keys are cleaned up on a
+  schedule (every 10 minutes).
 
 ## Example (buyer assistant)
 
@@ -118,6 +138,12 @@ curl -s -X POST "$BASE/api/assistant/negotiations" \
 # Read the state
 curl -s "$BASE/api/assistant/negotiations/$ID" \
   -H "Authorization: Bearer $DEALBOND_BUYER_KEY"
+
+# Record the receipt after the owner locks the escrow (empty JSON body)
+curl -s -X POST "$BASE/api/assistant/negotiations/$ID/receipt" \
+  -H "Authorization: Bearer $DEALBOND_STORE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{}'
 ```
 
 See [the real-assistant test script](real-assistant-test.md) for the

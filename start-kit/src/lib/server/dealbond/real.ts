@@ -11,6 +11,7 @@ import {
     type RealStoreRules,
 } from '#lib/dealbond/real.js';
 import { AssistantError } from './assistants.js';
+import { ABUSE_LIMITS } from './abuse.js';
 import {
     EXPLORER_URL,
     NATIVE_TOKEN_CONTRACT,
@@ -257,7 +258,24 @@ export function createNegotiation(
     if (cap > 10_000) {
         throw new AssistantError('INVALID_SPENDING_CAP', 'spendingCapXlm must be at most 10,000 XLM.', 422);
     }
-    const now = Date.now();
+    const nowMs = Date.now();
+    const openCount = [...store().values()].filter((n) => {
+        const status = effectiveStatus(n, Math.floor(nowMs / 1000));
+        return (
+            status === 'negotiating' ||
+            status === 'awaiting_approval' ||
+            status === 'locked' ||
+            status === 'receipt_recorded'
+        );
+    }).length;
+    if (openCount >= ABUSE_LIMITS.maxOpenNegotiations) {
+        throw new AssistantError(
+            'TOO_MANY_OPEN_NEGOTIATIONS',
+            `The public demo has reached its limit of ${ABUSE_LIMITS.maxOpenNegotiations} open negotiations. Please wait a few minutes and try again.`,
+            429,
+        );
+    }
+    const now = nowMs;
     const n: RealNegotiation = {
         id: `neg_${randomUUID()}`,
         item: body.item.trim(),
@@ -756,3 +774,36 @@ export function buyerAssistantRefund(
 }
 
 export { type RealAssistantSummary };
+
+/** Scheduled cleanup of stale negotiations. Active deals get a 15-minute grace after the deadline. */
+export function pruneNegotiations(nowMs = Date.now()): number {
+    const map = store();
+    const nowSec = Math.floor(nowMs / 1000);
+    const twoHours = 2 * 60 * 60 * 1000;
+    let removed = 0;
+    for (const [id, n] of map) {
+        let stale = false;
+        if (n.phase === 'negotiating' && nowMs - n.updatedAt > twoHours) stale = true;
+        if (
+            (n.phase === 'declined' || n.phase === 'released' || n.phase === 'refunded') &&
+            nowMs - n.updatedAt > twoHours
+        ) {
+            stale = true;
+        }
+        if (n.deal && n.phase === 'awaiting_approval' && nowSec > n.deal.deadline + 15 * 60) {
+            stale = true;
+        }
+        if (
+            n.deal &&
+            (n.phase === 'locked' || n.phase === 'receipt_recorded') &&
+            nowSec > n.deal.deadline + 15 * 60
+        ) {
+            stale = true;
+        }
+        if (stale) {
+            map.delete(id);
+            removed += 1;
+        }
+    }
+    return removed;
+}
