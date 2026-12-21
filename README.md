@@ -174,6 +174,7 @@ reads the deployed contract id from `start-kit/caatinga.artifacts.json`
     ├── decisions/          Closed decisions, dated
     ├── assistant-api.md    Assistant communication API reference
     ├── real-assistant-test.md  Didactic real-assistant test script (DB-007)
+    ├── public-demo-deployment.md  Publication guide for the owners (DB-008)
     └── brand/              Official logo, panel and brand notes
 ```
 

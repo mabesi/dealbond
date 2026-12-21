@@ -38,4 +38,12 @@ describe('public demo abuse limits', () => {
         expect(blocked).not.toBeNull();
         expect(blocked?.allowed).toBe(false);
     });
+
+    it('prunes expired buckets', () => {
+        const now = Date.now();
+        expect(checkRateLimit('test:prune', 1, 1000, now).allowed).toBe(true);
+        expect(checkRateLimit('test:prune', 1, 1000, now).allowed).toBe(false);
+        pruneRateLimits(now + 2000);
+        expect(checkRateLimit('test:prune', 1, 1000, now + 2000).allowed).toBe(true);
+    });
 });

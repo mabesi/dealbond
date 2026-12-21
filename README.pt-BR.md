@@ -175,6 +175,7 @@ servidor lê o ID do contrato publicado em `start-kit/caatinga.artifacts.json`
     ├── decisions/          Decisões fechadas, datadas
     ├── assistant-api.md    Referência da API de assistentes (em inglês)
     ├── real-assistant-test.md  Roteiro didático do teste com assistentes reais (em inglês)
+    ├── public-demo-deployment.md  Guia de publicação para os donos (em inglês, DB-008)
     └── brand/              Logo oficial, painel e notas da marca
 ```
 

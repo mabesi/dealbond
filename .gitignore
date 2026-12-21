@@ -11,3 +11,6 @@ target/
 # Local tooling
 .DS_Store
 *.log
+
+# Local deploy bundle output
+debalbond-deploy/

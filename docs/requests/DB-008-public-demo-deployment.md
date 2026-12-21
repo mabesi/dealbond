@@ -8,7 +8,7 @@ Public address: https://dealbond.mabesi.com.br
 
 ## Claims
 
-- 2026-12-21 — Claimed by the implementation agent on owner instruction to execute DB-008 (public deploy at dealbond.mabesi.com.br).
+- 2026-12-21 — Code preparation for DB-008 completed by the implementation agent: abuse limits, scheduled cleanup, adapter-node build, runtime environment adjustments, tests, deploy-bundle script and publication guide. See [`docs/changes/0015-public-demo-preparation.md`](../changes/0015-public-demo-preparation.md). Publication on the VPS (Hostinger, DNS, Caddy, server service, environment and outside check) is done by the owners; no deployment was performed by the agent.
 
 ## Objective
 
