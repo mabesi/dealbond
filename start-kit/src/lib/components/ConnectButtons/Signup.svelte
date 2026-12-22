@@ -21,20 +21,16 @@
         isSigningUp = true;
         console.log('signing up');
         try {
-            const { fundResult, submitResult } = await account.createWallet(
-                'Dapp Title',
-                username,
-                {
-                    // deploys the smart account through the relayer and
-                    // connects once the deployment has landed
-                    autoSubmit: true,
-                    // tops up the new account from Friendbot so the user has
-                    // some Testnet XLM to work with
-                    autoFund: true,
-                    // required when `autoFund: true`
-                    nativeTokenContract: PUBLIC_NATIVE_TOKEN_CONTRACT,
-                },
-            );
+            const { fundResult, submitResult } = await account.createWallet('DealBond', username, {
+                // deploys the smart account through the relayer and
+                // connects once the deployment has landed
+                autoSubmit: true,
+                // tops up the new account from Friendbot so the user has
+                // some Testnet XLM to work with
+                autoFund: true,
+                // required when `autoFund: true`
+                nativeTokenContract: PUBLIC_NATIVE_TOKEN_CONTRACT,
+            });
 
             if (!submitResult?.success) {
                 throw submitResult?.error ?? new Error('failed to deploy smart account');

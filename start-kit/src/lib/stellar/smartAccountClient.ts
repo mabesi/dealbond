@@ -45,7 +45,7 @@ export const account = new SmartAccountKit({
     storage: browser ? new IndexedDBStorage() : undefined,
     // the "relying-party" name will be displayed in the passkey prompt from the
     // user's authenticator
-    rpName: 'Dapp Title',
+    rpName: 'DealBond',
     timeoutInSeconds: 30,
 });
 
