@@ -1,5 +1,11 @@
 # DB-012 — Compact header: language and GitHub on the logo line
 
+Status: done (2026-12-23)
+
+## Claims
+
+- 2026-12-23 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/0026-compact-header.md`](../changes/0026-compact-header.md). Public demo deployment, DNS, VPS and relayer key were not touched.
+
 ## Decision
 
 Approved by the owner on December 23, 2026. Each new button pushed

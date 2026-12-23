@@ -14,7 +14,7 @@
         aria-label="English"
         title="English"
         lang="en"
-        class="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition {language.current ===
+        class="flex h-10 w-10 items-center justify-center rounded-xl transition {language.current ===
         'en'
             ? 'bg-[#1F1A17] text-white'
             : 'text-stone-600 hover:bg-stone-50'}"
@@ -32,7 +32,6 @@
             <path d="M14 0 V20 M0 10 H28" stroke="#fff" stroke-width="5" />
             <path d="M14 0 V20 M0 10 H28" stroke="#C8102E" stroke-width="2.8" />
         </svg>
-        <span>English</span>
     </button>
     <button
         type="button"
@@ -41,7 +40,7 @@
         aria-label="Português"
         title="Português"
         lang="pt-BR"
-        class="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition {language.current ===
+        class="flex h-10 w-10 items-center justify-center rounded-xl transition {language.current ===
         'pt-BR'
             ? 'bg-[#1F1A17] text-white'
             : 'text-stone-600 hover:bg-stone-50'}"
@@ -58,7 +57,6 @@
             <circle cx="14" cy="10" r="4.6" fill="#002776" />
             <path d="M9.5 9.6 Q14 8.2 18.5 10.4" fill="none" stroke="#fff" stroke-width="1.3" />
         </svg>
-        <span>Português</span>
     </button>
     <span class="sr-only" aria-live="polite">
         {t('Current language: English', 'Idioma atual: Português')}

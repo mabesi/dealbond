@@ -492,35 +492,49 @@
     >
 </svelte:head>
 
-<div class="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
-    <header class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div class="flex items-center gap-4">
+<div class="mx-auto max-w-6xl px-4 py-4 md:px-8 md:py-6">
+    <header class="flex items-center justify-between gap-2 sm:gap-3">
+        <div class="flex min-w-0 items-center gap-2 sm:gap-3">
             <h1 class="sr-only">{t('DealBond', 'DealBond')}</h1>
             <img
                 src="/dealbond-logo.svg"
                 alt={t('DealBond', 'DealBond')}
-                class="h-14 w-auto md:h-16"
+                class="h-8 w-auto flex-none sm:h-10 lg:h-14"
             />
+            <div class="min-w-0">
+                <p
+                    class="text-[10px] leading-tight font-semibold tracking-normal text-[#B3141F] uppercase sm:text-xs sm:tracking-wide md:text-sm"
+                >
+                    <a
+                        href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="underline decoration-[#B3141F]/40 underline-offset-2 transition hover:decoration-[#B3141F]"
+                    >
+                        <span class="block sm:inline">Stellar Hacks:</span>
+                        <span class="block sm:inline">Full Orbit</span>
+                    </a>
+                    <span class="hidden sm:inline">
+                        · {t('Testnet demo', 'Demo na testnet')}
+                    </span>
+                </p>
+                <p class="mt-1 hidden max-w-xl text-sm text-stone-600 md:block">
+                    {t(
+                        'Your agent makes the deal. Stellar makes sure both sides keep it.',
+                        'Seu agente faz o acordo. A Stellar garante que os dois lados cumpram.',
+                    )}
+                </p>
+            </div>
         </div>
-        <div class="text-left md:text-right">
-            <p class="text-sm font-semibold tracking-wide text-[#B3141F] uppercase">
-                {t(
-                    'Stellar Hacks: Full Orbit · Testnet demo',
-                    'Stellar Hacks: Full Orbit · Demo na testnet',
-                )}
-            </p>
-            <p class="mt-1 max-w-xl text-sm text-stone-600">
-                {t(
-                    'Your agent makes the deal. Stellar makes sure both sides keep it.',
-                    'Seu agente faz o acordo. A Stellar garante que os dois lados cumpram.',
-                )}
-            </p>
+        <div class="flex flex-none items-center gap-1.5 sm:gap-2">
+            <LanguageSelector />
             <a
                 href="https://github.com/mabesi/dealbond"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label={t('DealBond project on GitHub', 'Projeto DealBond no GitHub')}
-                class="mt-3 inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-sm font-semibold text-stone-700 shadow-sm transition hover:border-stone-400 hover:text-stone-900"
+                title={t('DealBond project on GitHub', 'Projeto DealBond no GitHub')}
+                class="inline-flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-stone-300 bg-white text-sm font-semibold text-stone-700 shadow-sm transition hover:border-stone-400 hover:text-stone-900 lg:w-auto lg:px-3.5"
             >
                 <svg
                     viewBox="0 0 16 16"
@@ -528,20 +542,18 @@
                     height="16"
                     fill="currentColor"
                     aria-hidden="true"
+                    class="flex-none"
                 >
                     <path
                         d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
                     />
                 </svg>
-                {t('View on GitHub', 'Ver no GitHub')}
+                <span class="hidden lg:inline">{t('View on GitHub', 'Ver no GitHub')}</span>
             </a>
-            <div class="mt-3">
-                <LanguageSelector />
-            </div>
         </div>
     </header>
 
-    <main class="mt-8 space-y-6">
+    <main class="mt-6 space-y-6 md:mt-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div
                 role="tablist"
