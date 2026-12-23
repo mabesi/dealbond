@@ -5,8 +5,10 @@
  * Drives the real-assistant flow against a running local demo server:
  *   - the owner uses the page (connection keys, approve, decline, confirm)
  *   - two assistant clients talk to the API with their own connection keys
- *   - Scene A (delivery confirmed), Scene B (deadline missed) and Scene C
- *     (delivered on time, buyer silent, inspection release) complete
+ *   - Scene A (delivery confirmed), Scene B (deadline missed), Scene C
+ *     (delivered on time, buyer silent, inspection release), Scene D (delivery
+ *     contested, mutual split), Scene E (store accepts contest) and Scene F
+ *     (buyer withdraws contest) complete
  *     end to end on Stellar testnet, plus refusal, decline and key checks.
  *
  * Usage:
@@ -57,6 +59,52 @@ async function api(path, { method = 'GET', key, body } = {}) {
 
 function txLinks(page) {
     return page.locator('a[href*="stellar.expert/explorer/testnet/tx/"]');
+}
+
+async function prepareReceiptReady(page, buyerKey, storeKey, inspectionWindowSeconds = 120) {
+    const open = await api('/api/assistant/negotiations', {
+        method: 'POST',
+        key: buyerKey,
+        body: { item: 'Tactile mechanical keyboard', spendingCapXlm: 10 },
+    });
+    assert(open.status === 201, 'open failed');
+    const id = open.body.negotiation.id;
+    const join = await api(`/api/assistant/negotiations/${id}/join`, {
+        method: 'POST',
+        key: storeKey,
+        body: {
+            rules: {
+                listPriceXlm: 12,
+                floorPriceXlm: 9,
+                deliveryDeadlineSeconds: 1800,
+                inspectionWindowSeconds,
+                guaranteePercent: 20,
+            },
+        },
+    });
+    assert(join.status === 200, 'join failed');
+    const prop = await api(`/api/assistant/negotiations/${id}/proposals`, {
+        method: 'POST',
+        key: storeKey,
+        body: { priceXlm: 10, deadlineSeconds: 120 },
+    });
+    assert(prop.status === 200, 'proposal failed');
+    const acc = await api(`/api/assistant/negotiations/${id}/accept`, {
+        method: 'POST',
+        key: buyerKey,
+        body: { proposalId: prop.body.negotiation.proposals[0].id },
+    });
+    assert(acc.status === 200 && acc.body.negotiation.status === 'awaiting_approval', 'accept failed');
+    await page.getByRole('heading', { name: 'Readable agreement', exact: true }).waitFor({ timeout: 20000 });
+    await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
+    await waitStatus(page, 'Locked in escrow', 120000);
+    const receipt = await api(`/api/assistant/negotiations/${id}/receipt`, {
+        method: 'POST',
+        key: storeKey,
+    });
+    assert(receipt.status === 200 && receipt.body.negotiation.status === 'receipt_recorded', 'receipt failed');
+    await waitStatus(page, 'Inspection window open', 30000);
+    return { id, receipt: receipt.body.negotiation };
 }
 
 async function waitStatus(page, text, timeout = 90000) {
@@ -386,6 +434,86 @@ async function main() {
         pass('scene C: buyer stayed silent; inspection window ended; payment and guarantee released to the store with its own link');
 
         // ------------------------------------------------------------------
+        section('Scene D — delivered on time, buyer contests, mutual split (real assistants)');
+        // ------------------------------------------------------------------
+        const sceneSplit = await prepareReceiptReady(page, buyerKey, storeKey);
+        const idSplit = sceneSplit.id;
+        const reasonSplit = 'The keyboard arrived with a cracked case.';
+        await page.getByPlaceholder('Describe the delivery problem in one short sentence').fill(reasonSplit);
+        await page.getByRole('button', { name: 'Contest delivery', exact: true }).click();
+        await waitStatus(page, 'Delivery contested', 60000);
+        const contestedSplit = await api(`/api/assistant/negotiations/${idSplit}`, { key: buyerKey });
+        assert(contestedSplit.body.negotiation.status === 'contested', 'scene D must be contested');
+        assert(contestedSplit.body.negotiation.deal.contestReason === reasonSplit, 'scene D reason must be readable');
+        assert(contestedSplit.body.negotiation.deal.contestReasonHash.length === 64, 'scene D reason hash missing');
+        assert(Boolean(contestedSplit.body.negotiation.deal.links.contest), 'scene D contest link missing');
+        pass('scene D: owner contested the delivery inside the inspection window with a readable reason; automatic outcomes frozen');
+
+        const proposeSplit = await api(`/api/assistant/negotiations/${idSplit}/split-propose`, {
+            method: 'POST',
+            key: storeKey,
+            body: { buyerShareBps: 7000 },
+        });
+        assert(proposeSplit.status === 200 && proposeSplit.body.negotiation.deal.splitBps === 7000, 'scene D split propose failed');
+        assert(proposeSplit.body.negotiation.deal.links.splitPropose, 'scene D split propose link missing');
+        await page.getByText(/Proposed split: 70% to the buyer/).waitFor({ timeout: 20000 });
+        const staleSplit = await api(`/api/assistant/negotiations/${idSplit}/split-accept`, {
+            method: 'POST',
+            key: buyerKey,
+            body: { buyerShareBps: 8000 },
+        });
+        assert(staleSplit.status === 409 && staleSplit.body.code === 'STALE_SPLIT_PROPOSAL', 'stale split must be refused');
+        const acceptSplitRes = await api(`/api/assistant/negotiations/${idSplit}/split-accept`, {
+            method: 'POST',
+            key: buyerKey,
+            body: { buyerShareBps: 7000 },
+        });
+        assert(acceptSplitRes.status === 200 && acceptSplitRes.body.negotiation.status === 'settled', 'scene D split accept failed');
+        const finalSplit = acceptSplitRes.body.negotiation;
+        assert(finalSplit.deal.settlementOutcome === 'split', 'scene D outcome must be split');
+        assert(finalSplit.deal.splitShares.buyerShareXlm === '7.00' && finalSplit.deal.splitShares.storeShareXlm === '3.00' && finalSplit.deal.splitShares.guaranteeXlm === '2.00', 'scene D split amounts mismatch');
+        assert(finalSplit.deal.balances.buyerXlm === '9997.00' && finalSplit.deal.balances.storeXlm === '10003.00', 'scene D balances mismatch');
+        await waitStatus(page, 'Contested · settled', 30000);
+        await page.getByRole('heading', { name: 'Contested delivery settled by mutual split' }).waitFor({ timeout: 15000 });
+        assert((await txLinks(page).count()) >= 5, 'scene D page must show all five links');
+        pass('scene D: store assistant proposed 70/30, stale acceptance refused, buyer assistant accepted; split settled exactly once (buyer 9997.00, store 10003.00)');
+
+        // ------------------------------------------------------------------
+        section('Scene E — buyer contests, store accepts the contest (real assistants)');
+        // ------------------------------------------------------------------
+        const sceneE = await prepareReceiptReady(page, buyerKey, storeKey);
+        const idE = sceneE.id;
+        await page.getByPlaceholder('Describe the delivery problem in one short sentence').fill('The box arrived crushed.');
+        await page.getByRole('button', { name: 'Contest delivery', exact: true }).click();
+        await waitStatus(page, 'Delivery contested', 60000);
+        await page.getByRole('button', { name: 'Store accepts the contest (refund buyer)' }).click();
+        await waitStatus(page, 'Contested · settled', 60000);
+        await page.getByRole('heading', { name: 'Contest accepted — buyer refunded' }).waitFor({ timeout: 15000 });
+        const finalE = (await api(`/api/assistant/negotiations/${idE}`, { key: buyerKey })).body.negotiation;
+        assert(finalE.status === 'settled' && finalE.deal.settlementOutcome === 'contest_accepted', 'scene E must settle as contest accepted');
+        assert(finalE.deal.balances.buyerXlm === '10000.00' && finalE.deal.balances.storeXlm === '10000.00', 'scene E balances mismatch');
+        assert(Boolean(finalE.deal.links.contest && finalE.deal.links.contestAccept), 'scene E links missing');
+        pass('scene E: store accepted the contest; buyer refunded the amount and the guarantee returned to the store (both 10000.00)');
+
+        // ------------------------------------------------------------------
+        section('Scene F — buyer contests, buyer withdraws (real assistants)');
+        // ------------------------------------------------------------------
+        const sceneF = await prepareReceiptReady(page, buyerKey, storeKey);
+        const idF = sceneF.id;
+        await page.getByPlaceholder('Describe the delivery problem in one short sentence').fill('Wrong color arrived.');
+        await page.getByRole('button', { name: 'Contest delivery', exact: true }).click();
+        await waitStatus(page, 'Delivery contested', 60000);
+        await page.getByRole('button', { name: 'Buyer withdraws the contest (release to store)' }).click();
+        await waitStatus(page, 'Delivered · released', 60000);
+        await page.getByRole('heading', { name: 'Contest withdrawn — released to store' }).waitFor({ timeout: 15000 });
+        const finalF = (await api(`/api/assistant/negotiations/${idF}`, { key: buyerKey })).body.negotiation;
+        assert(finalF.status === 'released' && finalF.deal.settlementOutcome === 'withdrawn', 'scene F must settle as withdrawn');
+        assert(finalF.deal.buyerReceived === true, 'scene F must settle as released/confirmed');
+        assert(finalF.deal.balances.buyerXlm === '9990.00' && finalF.deal.balances.storeXlm === '10010.00', 'scene F balances mismatch');
+        assert(Boolean(finalF.deal.links.contest && finalF.deal.links.contestWithdraw), 'scene F links missing');
+        pass('scene F: buyer withdrew the contest; the deal settled as released, paying the store amount plus guarantee (buyer 9990.00, store 10010.00)');
+
+        // ------------------------------------------------------------------
         section('Owner decline locks nothing');
         // ------------------------------------------------------------------
         const openC = await api('/api/assistant/negotiations', {
@@ -461,7 +589,7 @@ async function main() {
         assert(pageErrors.length === 0, `page errors: ${pageErrors.join(' | ')}`);
         pass('no browser page errors or console errors during the whole run');
 
-        console.log('\nAll real-assistant checks passed: Scene A, Scene B, Scene C, refusals, decline, revocation and regeneration.\n');
+        console.log('\nAll real-assistant checks passed: Scenes A-F (delivery, deadline refund, silence release, contest split/accept/withdraw), refusals, decline, revocation and regeneration.\n');
     } finally {
         await browser.close();
     }

@@ -8,6 +8,8 @@ export type RealNegotiationStatus =
     | 'locked'
     | 'receipt_recorded'
     | 'inspection_ended'
+    | 'contested'
+    | 'settled'
     | 'released'
     | 'refunded'
     | 'declined'
@@ -43,6 +45,11 @@ export type RealConversationEventKind =
     | 'receipt'
     | 'owner_confirmed'
     | 'inspection_release'
+    | 'contested'
+    | 'split_proposed'
+    | 'split_accepted'
+    | 'contest_accepted'
+    | 'contest_withdrawn'
     | 'refund';
 
 /**
@@ -79,12 +86,28 @@ export type RealDealView = {
     receiptHash: string | null;
     receiptSignature: string | null;
     receiptText: string | null;
+    contestReason: string | null;
+    contestReasonHash: string | null;
+    contestedAt: number | null;
+    splitBps: number | null;
+    splitProposedBy: 'buyer' | 'store' | null;
+    settlementOutcome: 'split' | 'contest_accepted' | 'withdrawn' | null;
+    splitShares: {
+        buyerShareXlm: string;
+        storeShareXlm: string;
+        guaranteeXlm: string;
+    } | null;
     tx: {
         open?: string;
         receipt?: string;
         release?: string;
         inspectionRelease?: string;
         refund?: string;
+        contest?: string;
+        splitPropose?: string;
+        splitSettle?: string;
+        contestAccept?: string;
+        contestWithdraw?: string;
     };
     links: {
         open?: string;
@@ -92,6 +115,11 @@ export type RealDealView = {
         release?: string;
         inspectionRelease?: string;
         refund?: string;
+        contest?: string;
+        splitPropose?: string;
+        splitSettle?: string;
+        contestAccept?: string;
+        contestWithdraw?: string;
     };
     txMode: 'sponsored' | 'direct' | 'mixed' | null;
     balances: {

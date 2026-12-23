@@ -15,6 +15,17 @@ const CONTRACT_ERRORS: Record<number, string> = {
     12: 'The inspection window has ended, so the buyer can no longer confirm. The payment is released to the store instead.',
     13: 'The store delivered on time, so the buyer refund is no longer available. Silence releases the payment to the store when the inspection window ends.',
     14: 'No on-time delivery was recorded, so the inspection release is not available. Claim the refund instead.',
+    15: 'This delivery is already contested.',
+    16: 'There is no contest open for this deal.',
+    17: 'The inspection window has ended, so the delivery can no longer be contested.',
+    18: 'Only a delivery receipt recorded on time opens the inspection window and allows a contest.',
+    19: 'The split must keep the buyer share between 0% and 100%.',
+    20: 'That split proposal was replaced by a newer one. Accept the latest proposal instead.',
+    21: 'The side that proposed the split cannot accept its own proposal.',
+    22: 'This delivery is contested: confirm, refund and inspection release are frozen until the contest is settled.',
+    23: 'The contest reason is not valid. Describe the problem in a short sentence.',
+    24: 'Only the buyer or the store of this deal can do that.',
+    25: 'No split has been proposed yet.',
 };
 
 const FLOW_ERRORS: Record<string, string> = {
@@ -35,6 +46,12 @@ const FLOW_ERRORS: Record<string, string> = {
     RECEIPT_ALREADY_SUBMITTED: 'The store has already submitted the receipt.',
     RECEIPT_MISSING: "The store hasn't delivered a signed receipt yet.",
     INSPECTION_NOT_STARTED: 'A timely delivery receipt is needed to start the inspection window.',
+    INVALID_REASON: 'Describe the problem with the delivery in a short sentence (up to 300 characters).',
+    INVALID_SPLIT: 'The split must keep the buyer share between 0% and 100%.',
+    STALE_SPLIT_PROPOSAL: 'That split proposal is no longer the current one. Accept the latest proposal instead.',
+    SPLIT_PROPOSAL_MISSING: 'No split has been proposed yet.',
+    CANNOT_ACCEPT_OWN_SPLIT: 'The side that proposed the split cannot accept its own proposal.',
+    CONTEST_NOT_OPEN: 'There is no contest open for this deal.',
     SESSION_EXPIRED: 'This demo session has expired. Start a new negotiation.',
     FRIENDBOT_BUSY:
         'The test network faucet is busy right now, so the demo wallets could not be funded. Please try again in a moment.',

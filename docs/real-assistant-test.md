@@ -61,10 +61,12 @@ watch the browser. The script generates the keys on the page (shown once,
 kept only in memory), never prints them and never writes them to disk.
 It needs internet access for Stellar testnet RPC and Friendbot.
 
-It runs 29 checks: preparation and key gate; Scene A delivery confirmed;
+It runs 33 checks: preparation and key gate; Scene A delivery confirmed;
 Scene B deadline missed; Scene C delivered on time with buyer silence and
-inspection release; owner decline; revocation and regeneration; and no
-browser errors. See [change 0013](../changes/0013-real-assistant-test-script.md)
+inspection release; Scene D buyer contests and both sides agree a mutual
+split; Scene E store accepts the contest; Scene F buyer withdraws the
+contest; owner decline; revocation and regeneration; and no browser
+errors. See [change 0013](../changes/0013-real-assistant-test-script.md)
 for the last run result.
 
 ## Manual walkthrough
@@ -123,6 +125,46 @@ for the last run result.
    with their own link and receipt ("Inspection window ended — store
    paid").
 
+### Scene D — delivered on time, buyer contests, mutual split
+
+1. Same opening, approval and timely store receipt with an inspection
+   window (default 120 seconds). The page shows the contest box with a
+   readable reason.
+2. Owner enters a readable reason (e.g. "The keyboard arrived with a
+   cracked case.") and clicks **Contest delivery**. The reason text stays
+   off-chain; its hash is recorded on-chain and automatic outcomes freeze.
+3. Store assistant calls `POST /api/assistant/negotiations/:id/split-propose`
+   with `{ buyerShareBps: 7000 }`; the page shows the proposed 70/30 split
+   and who must act next. A stale acceptance (different bps) is refused
+   with `STALE_SPLIT_PROPOSAL`.
+4. Buyer assistant calls `POST /api/assistant/negotiations/:id/split-accept`
+   with `{ buyerShareBps: 7000 }`. The split settles exactly once: buyer
+   receives 70% (rounded down), the remainder plus the 20% guarantee go to
+   the store. Balances for a 10 XLM deal: buyer 9997.00, store 10003.00.
+5. Receipt shows the split amounts, reason and reason hash, deal hash and
+   all transaction links.
+
+### Scene E — buyer contests, store accepts the contest
+
+1. Owner contests a timely delivery as above.
+2. Owner clicks **Store accepts the contest (refund buyer)** on the page.
+   The buyer gets the deal amount back and the guarantee returns to the
+   store (for 10 XLM: buyer 10000.00, store 10000.00).
+3. Final receipt shows "Contest accepted — buyer refunded" with the
+   contest/acceptance links.
+
+### Scene F — buyer contests, buyer withdraws
+
+1. Owner contests a timely delivery as above.
+2. Owner clicks **Buyer withdraws the contest (release to store)** on the
+   page. The deal settles as released: store gets the amount plus its
+   returned guarantee (for 10 XLM: buyer 9990.00, store 10010.00).
+3. Final receipt shows "Contest withdrawn — released to store" with the
+   contest/withdrawal links.
+
+With no agreement the funds stay locked; there is no external
+arbitrator in this prototype (arbitration stays roadmap).
+
 ### Refusal and key checks
 
 - Proposal above the buyer's cap → `422 ABOVE_SPENDING_CAP`.
@@ -134,6 +176,8 @@ for the last run result.
   link, no locks, no money moved.
 - Owner revokes a key → refused immediately; generates a new key → old
   key stops working, new key works.
+- Contest/accept-contest/withdraw-contest are owner page actions, never
+  assistant API endpoints; split propose/accept are assistant API actions.
 
 ## Acceptance criteria
 

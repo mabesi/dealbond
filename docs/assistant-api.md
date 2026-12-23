@@ -41,11 +41,17 @@ key, with an unknown key, or with a revoked key is refused with `401`.
 | POST | `/negotiations/:id/receipt` | store participant | After the owner locks the escrow, record the signed delivery receipt |
 | POST | `/negotiations/:id/refund` | buyer participant | After the deadline passes with no timely receipt, claim the refund |
 | POST | `/negotiations/:id/inspection-release` | participant | After a timely receipt's inspection window ends with no buyer confirmation, release the payment plus guarantee to the store |
+| POST | `/negotiations/:id/split-propose` | participant | While a contest is open, propose a mutual split: `{ buyerShareBps }` (0–10000); a new proposal replaces the old one |
+| POST | `/negotiations/:id/split-accept` | other participant | Accept the exact current split proposal: `{ buyerShareBps }`; stale or own proposals refused |
 
 The web page uses owner endpoints under `/api/owner` (assistant keys
 generation/revocation, negotiation list, approve/decline, confirm
-"received", refund). On the public demo they are the page's owner
-surface and are rate-limited per IP.
+"received", refund, contest/accept-contest/withdraw-contest). On the
+public demo they are the page's owner surface and are rate-limited per
+IP. Contesting a delivery, accepting the contest and withdrawing the
+contest are **owner actions on the page**, never assistant API actions;
+assistants may only negotiate the mutual split (propose/accept) through
+the assistant endpoints.
 
 Send `Content-Type: application/json` on every `POST`/`PUT`/`PATCH`
 request, even when the body is empty (`{}`); the framework's CSRF
@@ -90,16 +96,21 @@ signed receipt, owner confirmation and refund), `acceptedProposalId`,
 
 Statuses: `negotiating`, `awaiting_approval`, `locked`,
 `receipt_recorded` (inspection window open), `inspection_ended` (silence
-release due), `released`, `refunded`, `declined`, `expired`.
+release due), `contested` (delivery contested, automatic outcomes
+frozen), `settled` (contest settled by mutual split or store
+acceptance), `released`, `refunded`, `declined`, `expired`.
 
 When a deal exists, `deal` includes `priceXlm`, `guaranteeXlm`,
 `deadlineSeconds`, `deadline`, `deadlineIso`, `dealHash`,
 `buyerAddress`, `storeAddress`, `inspectionWindowSeconds`, `receiptAt`,
 `inspectionEndsAt`, `buyerReceived`, `receiptHash`, `receiptSignature`,
-`tx` (transaction hashes) and `links` (explorer URLs) for every step
-already recorded: `open`, `receipt`, `release`, `inspectionRelease`,
-`refund`. Links appear as soon as each step happens, starting when the
-escrow opens.
+`contestReason`, `contestReasonHash`, `contestedAt`, `splitBps`,
+`splitProposedBy`, `settlementOutcome` (`split`, `contest_accepted`,
+`withdrawn`), `splitShares`, `tx` (transaction hashes) and `links`
+(explorer URLs) for every step already recorded: `open`, `receipt`,
+`release`, `inspectionRelease`, `refund`, `contest`, `splitPropose`,
+`splitSettle`, `contestAccept`, `contestWithdraw`. Links appear as soon
+as each step happens, starting when the escrow opens.
 
 ## Errors
 
@@ -122,6 +133,9 @@ Errors return `{ ok: false, code, message }` with an HTTP status. The
 | `STORE_NOT_JOINED` | 409 | Store has not joined with rules yet |
 | `OWNER_APPROVAL_REQUIRED`, `APPROVAL_MISMATCH` | 400 / 409 | Owner approval missing or not matching the frozen deal |
 | `INSPECTION_WINDOW_ENDED`, `REFUND_BLOCKED_BY_RECEIPT`, `INSPECTION_RELEASE_UNAVAILABLE` | 409 | Inspection-window outcome rules (confirm after window, refund after a timely receipt, release without a timely receipt) |
+| `CONTEST_ALREADY_OPEN`, `CONTEST_NOT_OPEN`, `CONTEST_OPEN` | 409 | Contest state rules (double contest, actions without a contest, automatic outcomes frozen during a contest) |
+| `CONTEST_WINDOW_CLOSED`, `NO_TIMELY_RECEIPT` | 409 | Contest only inside the inspection window opened by a timely receipt |
+| `INVALID_CONTEST_REASON`, `INVALID_SPLIT`, `STALE_SPLIT_PROPOSAL`, `CANNOT_ACCEPT_OWN_SPLIT`, `SPLIT_PROPOSAL_MISSING`, `NOT_DEAL_PARTY` | 422 / 409 | Contest reason/split validation and mutual split proposal rules |
 | `DEADLINE_PASSED` | 409 | Deadline already passed for this action |
 | `FRIENDBOT_BUSY` | 503 | Testnet faucet could not fund the disposable demo wallets right now |
 | `RATE_LIMITED` | 429 | Too many requests; wait `retryAfterSeconds` (also in `Retry-After`) |

@@ -35,6 +35,8 @@ type Phase =
     | 'awaiting_approval'
     | 'locked'
     | 'receipt_recorded'
+    | 'contested'
+    | 'settled'
     | 'released'
     | 'refunded'
     | 'declined';
@@ -53,12 +55,28 @@ type RealDeal = {
     receiptHash: string | null;
     receiptSignature: string | null;
     receiptText: string | null;
+    contestReason: string | null;
+    contestReasonHash: string | null;
+    contestedAt: number | null;
+    splitBps: number | null;
+    splitProposedBy: 'buyer' | 'store' | null;
+    settlementOutcome: 'split' | 'contest_accepted' | 'withdrawn' | null;
+    splitShares: {
+        buyerShareXlm: string;
+        storeShareXlm: string;
+        guaranteeXlm: string;
+    } | null;
     tx: {
         open?: string;
         receipt?: string;
         release?: string;
         inspectionRelease?: string;
         refund?: string;
+        contest?: string;
+        splitPropose?: string;
+        splitSettle?: string;
+        contestAccept?: string;
+        contestWithdraw?: string;
     };
     modes: SubmissionMode[];
     balances: { buyerXlm: string; storeXlm: string; lockedXlm: string } | null;
@@ -184,7 +202,14 @@ function addressScVal(address: string) {
 }
 
 export function effectiveStatus(n: RealNegotiation, nowSec = Math.floor(Date.now() / 1000)): RealNegotiationStatus {
-    if (n.phase === 'negotiating' || n.phase === 'declined' || n.phase === 'released' || n.phase === 'refunded') {
+    if (
+        n.phase === 'negotiating' ||
+        n.phase === 'declined' ||
+        n.phase === 'released' ||
+        n.phase === 'refunded' ||
+        n.phase === 'contested' ||
+        n.phase === 'settled'
+    ) {
         return n.phase;
     }
     if (!n.deal) return n.phase;
@@ -213,7 +238,7 @@ function modeOf(modes: SubmissionMode[]): 'sponsored' | 'direct' | 'mixed' | nul
 
 function linksOf(tx: RealDeal['tx']): RealDealView['links'] {
     const links: RealDealView['links'] = {};
-    for (const key of ['open', 'receipt', 'release', 'inspectionRelease', 'refund'] as const) {
+    for (const key of ['open', 'receipt', 'release', 'inspectionRelease', 'refund', 'contest', 'splitPropose', 'splitSettle', 'contestAccept', 'contestWithdraw'] as const) {
         if (tx[key]) links[key] = `${EXPLORER_URL}/${tx[key]}`;
     }
     return links;
@@ -241,6 +266,13 @@ export function toRealView(n: RealNegotiation): RealNegotiationView {
             receiptHash: d.receiptHash,
             receiptSignature: d.receiptSignature,
             receiptText: d.receiptText,
+            contestReason: d.contestReason,
+            contestReasonHash: d.contestReasonHash,
+            contestedAt: d.contestedAt,
+            splitBps: d.splitBps,
+            splitProposedBy: d.splitProposedBy,
+            settlementOutcome: d.settlementOutcome,
+            splitShares: d.splitShares,
             tx: d.tx,
             links: linksOf(d.tx),
             txMode: modeOf(d.modes),
@@ -568,6 +600,13 @@ export function acceptProposal(
         receiptHash: null,
         receiptSignature: null,
         receiptText: null,
+        contestReason: null,
+        contestReasonHash: null,
+        contestedAt: null,
+        splitBps: null,
+        splitProposedBy: null,
+        settlementOutcome: null,
+        splitShares: null,
         tx: {},
         modes: [],
         balances: null,
@@ -703,7 +742,7 @@ async function refreshBalances(n: RealNegotiation, deal: RealDeal): Promise<void
         readTokenBalance(n.store.publicKey()),
     ]);
     const locked =
-        n.phase === 'locked' || n.phase === 'receipt_recorded'
+        n.phase === 'locked' || n.phase === 'receipt_recorded' || n.phase === 'contested'
             ? xlmToStroops(deal.priceXlm) + xlmToStroops(deal.guaranteeXlm)
             : 0n;
     deal.balances = {
@@ -797,6 +836,197 @@ export async function ownerApprove(
     return toRealView(n);
 }
 
+export async function ownerContestDelivery(
+    negotiationId: string,
+    reasonRaw: unknown,
+): Promise<RealNegotiationView> {
+    const n = requireNegotiation(negotiationId);
+    if (!n.deal) throw new AssistantError('NO_DEAL', 'There is no open deal yet.', 409);
+    if (n.phase === 'contested') {
+        throw new AssistantError('CONTEST_ALREADY_OPEN', 'This delivery is already contested.', 409);
+    }
+    const deal = n.deal;
+    if (deal.receiptAt === null || deal.inspectionEndsAt === null) {
+        throw new AssistantError(
+            'NO_TIMELY_RECEIPT',
+            'Only a delivery receipt recorded on time opens the inspection window and allows a contest.',
+            409,
+        );
+    }
+    if (effectiveStatus(n) === 'inspection_ended' || Math.floor(Date.now() / 1000) > deal.inspectionEndsAt) {
+        throw new AssistantError(
+            'CONTEST_WINDOW_CLOSED',
+            'The inspection window has ended, so the delivery can no longer be contested.',
+            409,
+        );
+    }
+    if (n.phase !== 'receipt_recorded') {
+        throw new AssistantError('INVALID_STATE', 'This deal is not inside an open inspection window.', 409);
+    }
+    if (typeof reasonRaw !== 'string') {
+        throw new AssistantError('INVALID_CONTEST_REASON', 'Describe the problem with the delivery in a short sentence (up to 300 characters).', 422);
+    }
+    const reason = reasonRaw.trim();
+    if (reason.length < 1 || reason.length > 300) {
+        throw new AssistantError('INVALID_CONTEST_REASON', 'Describe the problem with the delivery in a short sentence (up to 300 characters).', 422);
+    }
+    const reasonHash = sha256Hex(reason);
+    const result = await invokeContract({
+        method: 'contest_delivery',
+        args: [u64(deal.contractDealId!), scBytes(reasonHash)],
+        source: n.buyer,
+    });
+    n.phase = 'contested';
+    deal.contestReason = reason;
+    deal.contestReasonHash = reasonHash;
+    deal.contestedAt = Math.floor(Date.now() / 1000);
+    deal.tx.contest = result.hash;
+    deal.modes.push(result.mode);
+    addConversationEvent(n, 'contested', 'system', n.buyerName, {
+        priceXlm: deal.priceXlm,
+        message: `Buyer contested the delivery: "${reason}" (only the reason hash is on-chain). Automatic outcomes are frozen until the contest is settled.`,
+    });
+    save(n);
+    return toRealView(n);
+}
+
+export async function ownerAcceptContest(negotiationId: string): Promise<RealNegotiationView> {
+    const n = requireNegotiation(negotiationId);
+    if (!n.deal || n.phase !== 'contested') {
+        throw new AssistantError('CONTEST_NOT_OPEN', 'There is no contest open for this deal.', 409);
+    }
+    const deal = n.deal;
+    const result = await invokeContract({
+        method: 'accept_contest',
+        args: [u64(deal.contractDealId!)],
+        source: n.store,
+    });
+    n.phase = 'settled';
+    deal.settlementOutcome = 'contest_accepted';
+    deal.tx.contestAccept = result.hash;
+    deal.modes.push(result.mode);
+    addConversationEvent(n, 'contest_accepted', 'owner', null, {
+        priceXlm: deal.priceXlm,
+        message: `Store accepted the contest: ${deal.priceXlm} XLM refunded to the buyer and the ${deal.guaranteeXlm} XLM guarantee returned to the store.`,
+    });
+    await refreshBalances(n, deal);
+    save(n);
+    return toRealView(n);
+}
+
+export async function ownerWithdrawContest(negotiationId: string): Promise<RealNegotiationView> {
+    const n = requireNegotiation(negotiationId);
+    if (!n.deal || n.phase !== 'contested') {
+        throw new AssistantError('CONTEST_NOT_OPEN', 'There is no contest open for this deal.', 409);
+    }
+    const deal = n.deal;
+    const result = await invokeContract({
+        method: 'withdraw_contest',
+        args: [u64(deal.contractDealId!)],
+        source: n.buyer,
+    });
+    n.phase = 'released';
+    deal.buyerReceived = true;
+    deal.settlementOutcome = 'withdrawn';
+    deal.tx.contestWithdraw = result.hash;
+    deal.modes.push(result.mode);
+    addConversationEvent(n, 'contest_withdrawn', 'owner', null, {
+        priceXlm: deal.priceXlm,
+        message: `Buyer withdrew the contest: the deal settled as released, paying ${deal.priceXlm} XLM plus the ${deal.guaranteeXlm} XLM guarantee to the store.`,
+    });
+    await refreshBalances(n, deal);
+    save(n);
+    return toRealView(n);
+}
+
+export async function proposeSplit(
+    assistant: { id: string; role: string },
+    negotiationId: string,
+    body: { buyerShareBps?: unknown },
+): Promise<RealNegotiationView> {
+    const n = requireNegotiation(negotiationId);
+    requireParticipant(n, assistant);
+    if (!n.deal || n.phase !== 'contested') {
+        throw new AssistantError('CONTEST_NOT_OPEN', 'There is no contest open for this deal.', 409);
+    }
+    const bps = body?.buyerShareBps;
+    if (typeof bps !== 'number' || !Number.isInteger(bps) || bps < 0 || bps > 10_000) {
+        throw new AssistantError('INVALID_SPLIT', 'buyerShareBps must be a whole number between 0 and 10000.', 422);
+    }
+    const deal = n.deal;
+    const role = assistant.role as 'buyer' | 'store';
+    const signer = role === 'buyer' ? n.buyer : n.store;
+    const proposerAddress = signer.publicKey();
+    const result = await invokeContract({
+        method: 'propose_split',
+        args: [u64(deal.contractDealId!), addressScVal(proposerAddress), nativeToScVal(bps, { type: 'u32' })],
+        source: signer,
+    });
+    deal.splitBps = bps;
+    deal.splitProposedBy = role;
+    deal.tx.splitPropose = result.hash;
+    deal.modes.push(result.mode);
+    addConversationEvent(n, 'split_proposed', role, assistant.role === 'buyer' ? n.buyerName : n.storeName, {
+        priceXlm: deal.priceXlm,
+        message: `${role === 'buyer' ? 'Buyer' : 'Store'} assistant proposed a split: ${bps / 100}% of the amount to the buyer, remainder plus the guarantee to the store.`,
+    });
+    save(n);
+    return toRealView(n);
+}
+
+export async function acceptSplit(
+    assistant: { id: string; role: string },
+    negotiationId: string,
+    body: { buyerShareBps?: unknown },
+): Promise<RealNegotiationView> {
+    const n = requireNegotiation(negotiationId);
+    requireParticipant(n, assistant);
+    if (!n.deal || n.phase !== 'contested') {
+        throw new AssistantError('CONTEST_NOT_OPEN', 'There is no contest open for this deal.', 409);
+    }
+    const bps = body?.buyerShareBps;
+    if (typeof bps !== 'number' || !Number.isInteger(bps) || bps < 0 || bps > 10_000) {
+        throw new AssistantError('INVALID_SPLIT', 'buyerShareBps must be a whole number between 0 and 10000.', 422);
+    }
+    const deal = n.deal;
+    if (deal.splitBps === null || deal.splitProposedBy === null) {
+        throw new AssistantError('SPLIT_PROPOSAL_MISSING', 'No split has been proposed yet.', 409);
+    }
+    const role = assistant.role as 'buyer' | 'store';
+    if (deal.splitProposedBy === role) {
+        throw new AssistantError('CANNOT_ACCEPT_OWN_SPLIT', 'The side that proposed the split cannot accept its own proposal.', 422);
+    }
+    if (bps !== deal.splitBps) {
+        throw new AssistantError('STALE_SPLIT_PROPOSAL', 'That split proposal is no longer the current one. Accept the latest proposal instead.', 409);
+    }
+    const signer = role === 'buyer' ? n.buyer : n.store;
+    const accepterAddress = signer.publicKey();
+    const result = await invokeContract({
+        method: 'accept_split',
+        args: [u64(deal.contractDealId!), addressScVal(accepterAddress), nativeToScVal(bps, { type: 'u32' })],
+        source: signer,
+    });
+    const priceStroops = xlmToStroops(deal.priceXlm);
+    const buyerShare = (priceStroops * BigInt(bps)) / 10_000n;
+    const storeShare = priceStroops - buyerShare;
+    n.phase = 'settled';
+    deal.settlementOutcome = 'split';
+    deal.splitShares = {
+        buyerShareXlm: formatXlm(buyerShare),
+        storeShareXlm: formatXlm(storeShare),
+        guaranteeXlm: formatXlm(xlmToStroops(deal.guaranteeXlm)),
+    };
+    deal.tx.splitSettle = result.hash;
+    deal.modes.push(result.mode);
+    addConversationEvent(n, 'split_accepted', role, role === 'buyer' ? n.buyerName : n.storeName, {
+        priceXlm: deal.priceXlm,
+        message: `Split accepted at ${bps / 100}% to the buyer: ${formatXlm(buyerShare)} XLM to the buyer, ${formatXlm(storeShare)} XLM plus the ${deal.guaranteeXlm} XLM guarantee to the store.`,
+    });
+    await refreshBalances(n, deal);
+    save(n);
+    return toRealView(n);
+}
+
 export function ownerDecline(negotiationId: string): RealNegotiationView {
     const n = requireNegotiation(negotiationId);
     if (n.phase !== 'awaiting_approval' || !n.deal) {
@@ -814,6 +1044,13 @@ export function ownerDecline(negotiationId: string): RealNegotiationView {
 
 export async function ownerConfirm(negotiationId: string): Promise<RealNegotiationView> {
     const n = requireNegotiation(negotiationId);
+    if (n.phase === 'contested') {
+        throw new AssistantError(
+            'CONTEST_OPEN',
+            'The delivery is contested: confirmation is frozen until the contest is settled.',
+            409,
+        );
+    }
     if (!n.deal || n.phase !== 'receipt_recorded') {
         throw new AssistantError(
             'INVALID_STATE',
@@ -859,6 +1096,13 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
     const n = requireNegotiation(negotiationId);
     if (!n.deal) {
         throw new AssistantError('NO_DEAL', 'There is no open deal yet.', 409);
+    }
+    if (n.phase === 'contested') {
+        throw new AssistantError(
+            'CONTEST_OPEN',
+            'The delivery is contested: confirm, refund and automatic release are frozen until the contest is settled.',
+            409,
+        );
     }
     if (n.phase === 'receipt_recorded') {
         throw new AssistantError(
@@ -913,6 +1157,13 @@ export async function ownerInspectionRelease(negotiationId: string): Promise<Rea
         throw new AssistantError('NO_DEAL', 'There is no open deal yet.', 409);
     }
     const deal = n.deal;
+    if (n.phase === 'contested') {
+        throw new AssistantError(
+            'CONTEST_OPEN',
+            'The delivery is contested: automatic inspection release is frozen until the contest is settled.',
+            409,
+        );
+    }
     if (n.phase !== 'receipt_recorded') {
         throw new AssistantError('INVALID_STATE', 'There is no inspection window waiting to end for this deal.', 409);
     }
@@ -993,7 +1244,10 @@ export function pruneNegotiations(nowMs = Date.now()): number {
         let stale = false;
         if (n.phase === 'negotiating' && nowMs - n.updatedAt > twoHours) stale = true;
         if (
-            (n.phase === 'declined' || n.phase === 'released' || n.phase === 'refunded') &&
+            (n.phase === 'declined' ||
+                n.phase === 'released' ||
+                n.phase === 'refunded' ||
+                n.phase === 'settled') &&
             nowMs - n.updatedAt > twoHours
         ) {
             stale = true;

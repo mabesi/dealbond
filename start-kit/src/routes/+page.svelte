@@ -97,6 +97,7 @@
                 deal.status === 'open' &&
                 deal.receiptHash &&
                 deal.inspectionEndsAt !== null &&
+                !deal.contestedAt &&
                 !autoInspectionAttempted &&
                 !busy &&
                 now >= deal.inspectionEndsAt + 2
@@ -238,6 +239,54 @@
         deal = res.deal;
     }
 
+    async function contestDelivery() {
+        if (busy) return;
+        error = null;
+        busy = 'contesting';
+        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
+            '/api/demo/contest',
+            { reason: STORE_RULES.contestDemoReason },
+        );
+        busy = null;
+        if (!res.ok || !res.deal) {
+            error = res.message ?? 'The delivery could not be contested. Please try again.';
+            return;
+        }
+        deal = res.deal;
+    }
+
+    async function proposeSplit() {
+        if (busy) return;
+        error = null;
+        busy = 'split-proposing';
+        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
+            '/api/demo/split-propose',
+            { buyerShareBps: STORE_RULES.contestDemoBuyerShareBps },
+        );
+        busy = null;
+        if (!res.ok || !res.deal) {
+            error = res.message ?? 'The split proposal could not be recorded. Please try again.';
+            return;
+        }
+        deal = res.deal;
+    }
+
+    async function acceptSplit() {
+        if (busy) return;
+        error = null;
+        busy = 'split-accepting';
+        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
+            '/api/demo/split-accept',
+            { buyerShareBps: STORE_RULES.contestDemoBuyerShareBps },
+        );
+        busy = null;
+        if (!res.ok || !res.deal) {
+            error = res.message ?? 'The split could not be accepted. Please try again.';
+            return;
+        }
+        deal = res.deal;
+    }
+
     async function claimInspectionRelease() {
         if (busy) return;
         error = null;
@@ -311,7 +360,15 @@
     }
 
     const txLabels: {
-        key: 'open' | 'receipt' | 'release' | 'inspectionRelease' | 'refund';
+        key:
+            | 'open'
+            | 'receipt'
+            | 'release'
+            | 'inspectionRelease'
+            | 'refund'
+            | 'contest'
+            | 'splitPropose'
+            | 'splitSettle';
         label: string;
     }[] = [
         { key: 'open', label: 'Escrow opened (two locks)' },
@@ -321,6 +378,9 @@
             key: 'inspectionRelease',
             label: 'Inspection window ended — silence released payment to the store',
         },
+        { key: 'contest', label: 'Buyer contested delivery — reason hash recorded' },
+        { key: 'splitPropose', label: 'Mutual split proposal recorded' },
+        { key: 'splitSettle', label: 'Split accepted — payment settled' },
         { key: 'refund', label: 'Deadline missed — refund with guarantee' },
     ];
 </script>
@@ -431,9 +491,10 @@
                     <p class="mt-1 max-w-3xl text-sm leading-relaxed text-stone-600">
                         Two AI assistants agree on a purchase. You approve a plain-language deal
                         with delivery deadline, inspection window and 20% store guarantee. A timely
-                        receipt starts the inspection window: confirm inside it, or silence releases
-                        the payment to the store. With no timely receipt, the deadline refunds you
-                        plus the guarantee.
+                        receipt starts the inspection window: confirm inside it, contest the delivery
+                        with a reason, or stay silent (release to the store). A contest freezes
+                        automatic outcomes until both sides settle; with no timely receipt, the
+                        deadline refunds you plus the guarantee.
                     </p>
 
                     <div
@@ -496,9 +557,9 @@
                         </div>
 
                         <p class="mt-5 text-center text-[11px] font-bold uppercase tracking-wide text-stone-400">
-                            After the lock, one of three endings
+                            After the lock, one of four endings
                         </p>
-                        <div class="mt-2 grid gap-3 md:grid-cols-3">
+                        <div class="mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                             <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                                 <div class="flex items-center gap-2">
                                     <PackageCheck size={22} class="text-emerald-700" />
@@ -538,6 +599,20 @@
                                     <RotateCcw size={18} class="mt-0.5 flex-none text-sky-700" />
                                     No timely receipt: you get your payment back plus the store's
                                     20% guarantee.
+                                </p>
+                            </div>
+                            <div class="rounded-2xl border border-violet-200 bg-violet-50 p-4">
+                                <div class="flex items-center gap-2">
+                                    <ShieldCheck size={22} class="text-violet-700" />
+                                    <p class="text-sm font-bold text-violet-950">
+                                        4d · Delivery contested
+                                    </p>
+                                </div>
+                                <p class="mt-2 flex items-start gap-2 text-sm text-violet-900">
+                                    <Handshake size={18} class="mt-0.5 flex-none text-violet-700" />
+                                    Buyer contests with a reason inside the window; both sides settle by
+                                    store acceptance, buyer withdrawal or a mutual split. No agreement
+                                    keeps funds locked (no arbitrator).
                                 </p>
                             </div>
                         </div>
@@ -586,7 +661,7 @@
                 </div>
 
                 <!-- Try both scenes -->
-                <div class="grid gap-4 lg:grid-cols-3">
+                <div class="grid gap-4 lg:grid-cols-2">
                     <div class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
                         <div class="flex items-center gap-2">
                             <PackageCheck size={22} class="text-emerald-700" />
@@ -676,6 +751,37 @@
                             <li class="flex gap-3">
                                 <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-amber-600 text-xs font-bold text-white">5</span>
                                 <span>See the receipt: store paid after the inspection window, with deal hash and transaction links.</span>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
+                        <div class="flex items-center gap-2">
+                            <ShieldCheck size={22} class="text-violet-700" />
+                            <h3 class="text-base font-bold text-stone-900">
+                                Scene D · Delivered on time · buyer contests
+                            </h3>
+                        </div>
+                        <ol class="mt-4 space-y-3 text-sm text-stone-700">
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">1</span>
+                                <span>Pick <strong>Delivered on time · buyer contests</strong>, keep the cap at 10 XLM, click <strong>Start negotiation</strong>.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">2</span>
+                                <span>Read the deal including the inspection window, then click <strong>Approve and lock 10.00 XLM</strong>.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">3</span>
+                                <span>Click <strong>Store delivers and signs the receipt</strong>, then <strong>Buyer contests the delivery</strong> with the readable reason (only its hash goes on-chain).</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">4</span>
+                                <span>Buyer proposes a <strong>70/30 split</strong>; store accepts the same split.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-violet-600 text-xs font-bold text-white">5</span>
+                                <span>See the split settlement receipt: buyer refund share, store share, returned guarantee, reason hash and transaction links.</span>
                             </li>
                         </ol>
                     </div>
@@ -771,7 +877,7 @@
                             <span class="text-xs font-semibold uppercase tracking-wide text-stone-500">
                                 Demo outcome
                             </span>
-                            <div class="mt-2 grid gap-2 sm:grid-cols-3">
+                            <div class="mt-2 grid gap-2 sm:grid-cols-2">
                                 <button
                                     type="button"
                                     disabled={controlsLocked || busy !== null}
@@ -820,6 +926,23 @@
                                     <span class="mt-1 block text-xs text-stone-600">
                                         A timely receipt opens the inspection window; silence releases
                                         the payment to the store.
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={controlsLocked || busy !== null}
+                                    onclick={() => selectScenario('contest')}
+                                    class="rounded-2xl border px-4 py-3 text-left text-sm transition {scenario ===
+                                    'contest'
+                                        ? 'border-[#B3141F] bg-[#B3141F]/5 ring-1 ring-[#B3141F]'
+                                        : 'border-stone-200 hover:border-stone-300'} disabled:opacity-60"
+                                >
+                                    <span class="block font-semibold text-stone-900">
+                                        Delivered on time · buyer contests
+                                    </span>
+                                    <span class="mt-1 block text-xs text-stone-600">
+                                        Buyer contests with a readable reason inside the inspection
+                                        window; both sides agree a 70/30 split.
                                     </span>
                                 </button>
                             </div>
@@ -958,6 +1081,11 @@
                             {Math.round(STORE_RULES.inspectionWindowSeconds / 60)} minutes ·{' '}
                             {STORE_RULES.silenceInspectionWindowSeconds}s in the silent scene
                         </dd>
+                        <dt class="text-stone-500">Demo contest split</dt>
+                        <dd class="text-right font-semibold text-stone-900">
+                            {STORE_RULES.contestDemoBuyerShareBps / 100}% back to buyer · remainder +
+                            20% guarantee to store
+                        </dd>
                     </dl>
                 </div>
             </section>
@@ -1050,20 +1178,28 @@
                             <span
                                 class="rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide {deal.status ===
                                 'open'
-                                    ? 'bg-amber-100 text-amber-900'
+                                    ? deal.contestedAt
+                                        ? 'bg-violet-100 text-violet-900'
+                                        : 'bg-amber-100 text-amber-900'
                                     : deal.status === 'released'
                                       ? 'bg-emerald-100 text-emerald-900'
-                                      : 'bg-sky-100 text-sky-900'}"
+                                      : deal.status === 'settled'
+                                        ? 'bg-violet-100 text-violet-900'
+                                        : 'bg-sky-100 text-sky-900'}"
                             >
                                 {deal.status === 'open'
-                                    ? deal.receiptHash && deal.inspectionEndsAt !== null
-                                        ? 'Inspection window open'
-                                        : 'Locked in escrow'
+                                    ? deal.contestedAt
+                                        ? 'Delivery contested'
+                                        : deal.receiptHash && deal.inspectionEndsAt !== null
+                                          ? 'Inspection window open'
+                                          : 'Locked in escrow'
                                     : deal.status === 'released'
                                       ? deal.buyerReceived
                                           ? 'Delivered · released'
                                           : 'Inspection ended · store paid'
-                                      : 'Deadline missed · refunded'}
+                                      : deal.status === 'settled'
+                                        ? 'Contested · split settled'
+                                        : 'Deadline missed · refunded'}
                             </span>
                         </div>
 
@@ -1089,6 +1225,25 @@
                                 <dd class="text-right font-semibold text-stone-900">
                                     {formatDeadline(deal.inspectionEndsAt)}
                                 </dd>
+                            {/if}
+                            {#if deal.contestedAt}
+                                <dt class="text-stone-500">Contest opened</dt>
+                                <dd class="text-right font-semibold text-stone-900">
+                                    {formatDeadline(deal.contestedAt)}
+                                </dd>
+                                <dt class="text-stone-500">Reason (off-chain)</dt>
+                                <dd class="text-right font-semibold text-stone-900">{deal.contestReason}</dd>
+                                <dt class="text-stone-500">Reason hash (on-chain)</dt>
+                                <dd class="break-all text-right font-mono text-[11px] text-stone-700">
+                                    {deal.contestReasonHash}
+                                </dd>
+                                {#if deal.splitBps !== null}
+                                    <dt class="text-stone-500">Mutual split proposal</dt>
+                                    <dd class="text-right font-semibold text-stone-900">
+                                        {deal.splitBps / 100}% to buyer · remainder + guarantee to store
+                                        {#if deal.splitProposedBy}({deal.splitProposedBy} assistant){/if}
+                                    </dd>
+                                {/if}
                             {/if}
                             <dt class="text-stone-500">Deal hash (recorded on-chain)</dt>
                             <dd class="break-all text-right font-mono text-[11px] text-stone-700">
@@ -1222,6 +1377,91 @@
                             </div>
                         {/if}
 
+                        {#if deal.status === 'open' && deal.scenario === 'contest' && deal.receiptHash && !deal.contestedAt}
+                            <div class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                                <p class="text-sm font-bold text-emerald-950">
+                                    Store delivered a signed receipt on time — inspection window open
+                                </p>
+                                <p class="mt-1 break-all font-mono text-[11px] text-emerald-900">
+                                    Receipt hash: {deal.receiptHash}
+                                </p>
+                                {#if inspectionCountdown !== null && inspectionCountdown > 0}
+                                    <p class="mt-2 text-sm text-emerald-900">
+                                        Inspection window ends in
+                                        <span class="font-mono text-base font-bold">{formatClock(inspectionCountdown)}</span>.
+                                        The buyer can contest the delivery inside the window.
+                                    </p>
+                                    <p class="mt-2 rounded-xl bg-white/70 px-3 py-2 text-xs text-emerald-900">
+                                        Readable reason: “{STORE_RULES.contestDemoReason}” — the reason
+                                        text stays off-chain; only its hash is recorded.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onclick={contestDelivery}
+                                        disabled={busy !== null}
+                                        class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                    >
+                                        {busy === 'contesting'
+                                            ? 'Recording the contest on Stellar testnet…'
+                                            : 'Buyer contests the delivery'}
+                                    </button>
+                                {:else}
+                                    <p class="mt-2 text-sm text-emerald-900">
+                                        Inspection window ended. Silence releases the payment and guarantee
+                                        to the store.
+                                    </p>
+                                {/if}
+                            </div>
+                        {/if}
+
+                        {#if deal.status === 'open' && deal.contestedAt}
+                            <div class="mt-5 rounded-2xl border border-violet-200 bg-violet-50 p-4">
+                                <p class="text-sm font-bold text-violet-950">Delivery contested — automatic outcomes frozen</p>
+                                <p class="mt-1 text-sm text-violet-900">
+                                    Reason (off-chain): “{deal.contestReason}”
+                                </p>
+                                <p class="mt-1 break-all font-mono text-[11px] text-violet-900">
+                                    Reason hash (on-chain): {deal.contestReasonHash}
+                                </p>
+                                {#if deal.splitBps === null}
+                                    <p class="mt-2 text-sm text-violet-900">
+                                        No split proposed yet. The buyer proposes 70% back to the buyer;
+                                        the remainder plus the 20% guarantee go to the store.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onclick={proposeSplit}
+                                        disabled={busy !== null}
+                                        class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                    >
+                                        {busy === 'split-proposing'
+                                            ? 'Recording the split proposal…'
+                                            : 'Buyer proposes 70/30 split'}
+                                    </button>
+                                {:else if deal.splitProposedBy === 'buyer'}
+                                    <p class="mt-2 text-sm text-violet-900">
+                                        Proposed split: {deal.splitBps / 100}% to the buyer ·{' '}
+                                        {100 - deal.splitBps / 100}% to the store plus the guarantee
+                                        returned. Waiting for the store to accept.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onclick={acceptSplit}
+                                        disabled={busy !== null}
+                                        class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                    >
+                                        {busy === 'split-accepting'
+                                            ? 'Settling the split on Stellar testnet…'
+                                            : 'Store accepts the 70/30 split'}
+                                    </button>
+                                {/if}
+                                <p class="mt-2 text-xs text-violet-800">
+                                    With no agreement the funds stay locked. There is no external
+                                    arbitrator in this prototype.
+                                </p>
+                            </div>
+                        {/if}
+
                         {#if deal.status === 'open' && deal.scenario === 'missed'}
                             <div class="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4">
                                 <p class="text-sm font-bold text-amber-950">
@@ -1260,26 +1500,36 @@
                     </div>
 
                     <!-- Final receipt -->
-                    {#if deal.status === 'released' || deal.status === 'refunded'}
+                    {#if deal.status === 'released' || deal.status === 'refunded' || deal.status === 'settled'}
                         <div
                             class="rounded-3xl border-2 {deal.status === 'released'
                                 ? 'border-emerald-300'
-                                : 'border-sky-300'} bg-white p-6 shadow-sm"
+                                : deal.status === 'settled'
+                                  ? 'border-violet-300'
+                                  : 'border-sky-300'} bg-white p-6 shadow-sm"
                         >
                             <span
                                 class="rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide {deal.status ===
                                 'released'
                                     ? 'bg-emerald-100 text-emerald-900'
-                                    : 'bg-sky-100 text-sky-900'}"
+                                    : deal.status === 'settled'
+                                      ? 'bg-violet-100 text-violet-900'
+                                      : 'bg-sky-100 text-sky-900'}"
                             >
-                                {deal.status === 'released' ? 'Receipt' : 'Refund receipt'}
+                                {deal.status === 'released'
+                                    ? 'Receipt'
+                                    : deal.status === 'settled'
+                                      ? 'Split settlement receipt'
+                                      : 'Refund receipt'}
                             </span>
                             <h2 class="mt-3 text-xl font-bold text-stone-900">
                                 {deal.status === 'released'
                                     ? deal.buyerReceived
                                         ? 'Delivered and paid'
                                         : 'Inspection window ended — store paid'
-                                    : 'Deadline missed — refunded with guarantee'}
+                                    : deal.status === 'settled'
+                                      ? 'Contested delivery settled by mutual split'
+                                      : 'Deadline missed — refunded with guarantee'}
                             </h2>
                             {#if deal.status === 'released' && !deal.buyerReceived}
                                 <p class="mt-1 text-sm text-stone-600">
@@ -1288,11 +1538,18 @@
                                     the store.
                                 </p>
                             {/if}
+                            {#if deal.status === 'settled' && deal.settlement}
+                                <p class="mt-1 text-sm text-stone-600">
+                                    The buyer contested the delivery inside the inspection window;
+                                    both sides agreed a mutual split, settled exactly once. No
+                                    external arbitrator was involved.
+                                </p>
+                            {/if}
 
                             <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                                 <dt class="text-stone-500">What you bought</dt>
                                 <dd class="text-right font-semibold text-stone-900">
-                                    {deal.status === 'released' ? deal.item : 'Nothing — no delivery'}
+                                    {deal.status === 'refunded' ? 'Nothing — no delivery' : deal.item}
                                 </dd>
                                 <dt class="text-stone-500">From</dt>
                                 <dd class="text-right font-semibold text-stone-900">
@@ -1305,10 +1562,27 @@
                                     <dd class="text-right font-semibold text-stone-900">
                                         {deal.guaranteeXlm} XLM
                                     </dd>
+                                {:else if deal.status === 'settled' && deal.settlement}
+                                    <dt class="text-stone-500">Refunded to you (buyer)</dt>
+                                    <dd class="text-right font-semibold text-stone-900">
+                                        {deal.settlement.buyerShareXlm} XLM
+                                    </dd>
+                                    <dt class="text-stone-500">Paid to the store</dt>
+                                    <dd class="text-right font-semibold text-stone-900">
+                                        {deal.settlement.storeShareXlm} XLM + {deal.settlement.guaranteeXlm} XLM guarantee returned
+                                    </dd>
                                 {:else}
                                     <dt class="text-stone-500">You got back</dt>
                                     <dd class="text-right font-semibold text-stone-900">
                                         {deal.priceXlm} XLM + {deal.guaranteeXlm} XLM guarantee
+                                    </dd>
+                                {/if}
+                                {#if deal.contestReason}
+                                    <dt class="text-stone-500">Contest reason (off-chain)</dt>
+                                    <dd class="text-right font-semibold text-stone-900">{deal.contestReason}</dd>
+                                    <dt class="text-stone-500">Reason hash (on-chain)</dt>
+                                    <dd class="break-all text-right font-mono text-[11px] text-stone-700">
+                                        {deal.contestReasonHash}
                                     </dd>
                                 {/if}
                                 <dt class="text-stone-500">Deal hash</dt>

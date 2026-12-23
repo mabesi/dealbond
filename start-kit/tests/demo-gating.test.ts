@@ -7,7 +7,7 @@ const CONTRACT = 'CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX';
 
 type ApiCall = { path: string; body: Record<string, unknown> | null };
 
-function negotiation(scenario: 'delivered' | 'missed' | 'silence') {
+function negotiation(scenario: 'delivered' | 'missed' | 'silence' | 'contest') {
     return {
         ok: true,
         outcome: {
@@ -53,7 +53,7 @@ function negotiation(scenario: 'delivered' | 'missed' | 'silence') {
 }
 
 function dealView(
-    scenario: 'delivered' | 'missed' | 'silence',
+    scenario: 'delivered' | 'missed' | 'silence' | 'contest',
     overrides: Record<string, unknown> = {},
 ) {
     const deadline =
@@ -80,6 +80,12 @@ function dealView(
         receiptHash: null,
         receiptSignature: null,
         receiptText: null,
+        contestReason: null,
+        contestReasonHash: null,
+        contestedAt: null,
+        splitBps: null,
+        splitProposedBy: null,
+        settlement: null,
         tx: { open: HASH('1') },
         txMode: 'sponsored',
         balances: { buyerXlm: '9990.00', storeXlm: '9998.00', lockedXlm: '12.00' },
@@ -89,7 +95,7 @@ function dealView(
 
 async function mockApi(
     page: Page,
-    scenario: 'delivered' | 'missed' | 'silence',
+    scenario: 'delivered' | 'missed' | 'silence' | 'contest',
     calls: ApiCall[],
 ): Promise<void> {
     await page.route('**/api/demo/**', async (route) => {
@@ -138,6 +144,79 @@ async function mockApi(
                         receiptText: '{}',
                         tx: { open: HASH('1'), receipt: HASH('2'), release: HASH('3') },
                         balances: { buyerXlm: '9990.00', storeXlm: '10010.00', lockedXlm: '0.00' },
+                    }),
+                },
+            });
+        }
+        if (path === 'contest') {
+            const now = Math.floor(Date.now() / 1000);
+            return route.fulfill({
+                json: {
+                    ok: true,
+                    deal: dealView(scenario, {
+                        receiptHash: HASH('b'),
+                        receiptSignature: HASH('c') + HASH('c'),
+                        receiptText: '{}',
+                        inspectionEndsAt: now + 120,
+                        contestReason: 'The keyboard arrived with a cracked case.',
+                        contestReasonHash: HASH('7'),
+                        contestedAt: now,
+                        tx: { open: HASH('1'), receipt: HASH('2'), contest: HASH('6') },
+                    }),
+                },
+            });
+        }
+        if (path === 'split-propose') {
+            return route.fulfill({
+                json: {
+                    ok: true,
+                    deal: dealView(scenario, {
+                        receiptHash: HASH('b'),
+                        receiptSignature: HASH('c') + HASH('c'),
+                        receiptText: '{}',
+                        contestReason: 'The keyboard arrived with a cracked case.',
+                        contestReasonHash: HASH('7'),
+                        contestedAt: Math.floor(Date.now() / 1000) - 2,
+                        splitBps: 7000,
+                        splitProposedBy: 'buyer',
+                        tx: {
+                            open: HASH('1'),
+                            receipt: HASH('2'),
+                            contest: HASH('6'),
+                            splitPropose: HASH('8'),
+                        },
+                    }),
+                },
+            });
+        }
+        if (path === 'split-accept') {
+            return route.fulfill({
+                json: {
+                    ok: true,
+                    deal: dealView(scenario, {
+                        status: 'settled',
+                        receiptHash: HASH('b'),
+                        receiptSignature: HASH('c') + HASH('c'),
+                        receiptText: '{}',
+                        contestReason: 'The keyboard arrived with a cracked case.',
+                        contestReasonHash: HASH('7'),
+                        contestedAt: Math.floor(Date.now() / 1000) - 3,
+                        splitBps: 7000,
+                        splitProposedBy: 'buyer',
+                        settlement: {
+                            outcome: 'split',
+                            buyerShareXlm: '7.00',
+                            storeShareXlm: '3.00',
+                            guaranteeXlm: '2.00',
+                        },
+                        tx: {
+                            open: HASH('1'),
+                            receipt: HASH('2'),
+                            contest: HASH('6'),
+                            splitPropose: HASH('8'),
+                            splitSettle: HASH('9'),
+                        },
+                        balances: { buyerXlm: '9997.00', storeXlm: '10003.00', lockedXlm: '0.00' },
                     }),
                 },
             });
@@ -296,4 +375,50 @@ test('silence scene: timely receipt, buyer stays silent, inspection release pays
     await expect(page.locator(`a[href$="/tx/${HASH('5')}"]`).first()).toContainText(
         'Inspection window ended — silence released payment to the store',
     );
+});
+
+
+test('contest scene: buyer contests, both sides agree a 70/30 split', async ({ page }) => {
+    const calls: ApiCall[] = [];
+    await mockApi(page, 'contest', calls);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'Live demo' }).click();
+
+    await page.getByRole('button', { name: /Delivered on time · buyer contests/ }).click();
+    await page.getByRole('button', { name: 'Start negotiation' }).click();
+    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
+    await expect(page.getByText('The deal on Stellar testnet')).toBeVisible();
+    await page.getByRole('button', { name: /Store delivers and signs the receipt/ }).click();
+    await expect(page.getByText('Store delivered a signed receipt on time — inspection window open')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Buyer contests the delivery' }).click();
+    await expect(page.getByText('Delivery contested — automatic outcomes frozen')).toBeVisible();
+    await expect(page.getByText('The keyboard arrived with a cracked case.').first()).toBeVisible();
+    await expect(page.locator(`a[href$="/tx/${HASH('6')}"]`).first()).toContainText(
+        'Buyer contested delivery — reason hash recorded',
+    );
+
+    await page.getByRole('button', { name: 'Buyer proposes 70/30 split' }).click();
+    await expect(page.getByRole('button', { name: 'Store accepts the 70/30 split' })).toBeVisible();
+    await expect(page.locator(`a[href$="/tx/${HASH('8')}"]`).first()).toContainText(
+        'Mutual split proposal recorded',
+    );
+
+    await page.getByRole('button', { name: 'Store accepts the 70/30 split' }).click();
+    await expect(
+        page.getByRole('heading', { name: 'Contested delivery settled by mutual split' }),
+    ).toBeVisible();
+    await expect(page.getByText('7.00 XLM').first()).toBeVisible();
+    await expect(page.locator(`a[href$="/tx/${HASH('9')}"]`).first()).toContainText(
+        'Split accepted — payment settled',
+    );
+    expect(calls.map((c) => c.path)).toEqual([
+        'negotiate',
+        'approve',
+        'deliver',
+        'contest',
+        'split-propose',
+        'split-accept',
+    ]);
 });

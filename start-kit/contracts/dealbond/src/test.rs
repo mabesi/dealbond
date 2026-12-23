@@ -1,7 +1,7 @@
 #![cfg(test)]
 use super::*;
-use soroban_sdk::testutils::{Address as _, Ledger};
-use soroban_sdk::{token, Address, BytesN, Env};
+use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke};
+use soroban_sdk::{token, Address, BytesN, Env, IntoVal};
 
 const START_TIME: u64 = 1_000_000;
 const DEADLINE: u64 = START_TIME + 3_600;
@@ -600,4 +600,330 @@ fn deals_are_independent() {
     assert_eq!(s.token.balance(&s.buyer), 910);
     assert_eq!(s.token.balance(&s.store), 1_090);
     let _ = s.token_admin;
+}
+
+
+// ---------------------------------------------------------------------------
+// DB-010 — delivery contest during the inspection window
+// ---------------------------------------------------------------------------
+
+impl Setup<'_> {
+    fn open_contested(&self) -> u64 {
+        let id = self.open_default();
+        self.submit_timely_receipt(&id);
+        self.env.ledger().set_timestamp(DEADLINE + 1);
+        self.client
+            .contest_delivery(&id, &hash(&self.env, 0xdd));
+        id
+    }
+
+    fn assert_no_further_payout(&self, id: u64) {
+        assert_eq!(
+            self.client.try_confirm_received(&id),
+            Err(Ok(Error::DealNotOpen))
+        );
+        assert_eq!(
+            self.client.try_claim_refund(&id),
+            Err(Ok(Error::DealNotOpen))
+        );
+        assert_eq!(
+            self.client.try_claim_release_after_inspection(&id),
+            Err(Ok(Error::DealNotOpen))
+        );
+        assert_eq!(
+            self.client
+                .try_contest_delivery(&id, &hash(&self.env, 0xee)),
+            Err(Ok(Error::DealNotOpen))
+        );
+        assert_eq!(
+            self.client.try_accept_contest(&id),
+            Err(Ok(Error::DealNotOpen))
+        );
+        assert_eq!(
+            self.client.try_withdraw_contest(&id),
+            Err(Ok(Error::DealNotOpen))
+        );
+        assert_eq!(
+            self.client.try_propose_split(&id, &self.buyer, &5_000u32),
+            Err(Ok(Error::DealNotOpen))
+        );
+        assert_eq!(
+            self.client.try_accept_split(&id, &self.store, &5_000u32),
+            Err(Ok(Error::DealNotOpen))
+        );
+    }
+}
+
+#[test]
+fn contest1_contest_inside_window_freezes_automatic_outcomes() {
+    let s = setup();
+    let id = s.open_default();
+    s.submit_timely_receipt(&id);
+
+    // Contest inside the window (after the original deadline).
+    s.env.ledger().set_timestamp(DEADLINE + 1);
+    let reason = hash(&s.env, 0xdd);
+    s.client.contest_delivery(&id, &reason);
+
+    let deal = s.client.get_deal(&id);
+    assert_eq!(deal.contested_at, Some(DEADLINE + 1));
+    assert_eq!(deal.contest_reason_hash, Some(reason));
+    assert_eq!(deal.status, DealStatus::Open);
+
+    // While the contest is open, even after the inspection window would end,
+    // inspection release, deadline refund and confirmation are all frozen.
+    for now in [DEADLINE + 2, WINDOW_END + 1] {
+        s.env.ledger().set_timestamp(now);
+        assert_eq!(
+            s.client.try_claim_release_after_inspection(&id),
+            Err(Ok(Error::ContestOpen))
+        );
+        assert_eq!(
+            s.client.try_claim_refund(&id),
+            Err(Ok(Error::ContestOpen))
+        );
+        assert_eq!(
+            s.client.try_confirm_received(&id),
+            Err(Ok(Error::ContestOpen))
+        );
+    }
+    assert_eq!(s.token.balance(&s.contract), 120);
+    assert_eq!(s.token.balance(&s.buyer), 900);
+    assert_eq!(s.token.balance(&s.store), 980);
+}
+
+#[test]
+fn contest2_store_accepts_contest_refunds_amount_and_returns_guarantee() {
+    let s = setup();
+    let id = s.open_contested();
+
+    s.client.accept_contest(&id);
+    let deal = s.client.get_deal(&id);
+    assert_eq!(deal.status, DealStatus::Settled);
+    assert!(!deal.buyer_received);
+    // Buyer gets the deal amount back; the store keeps its own guarantee.
+    assert_eq!(s.token.balance(&s.buyer), 1_000);
+    assert_eq!(s.token.balance(&s.store), 1_000);
+    assert_eq!(s.token.balance(&s.contract), 0);
+
+    s.assert_no_further_payout(id);
+}
+
+#[test]
+fn contest3_buyer_withdraws_contest_settles_as_released() {
+    let s = setup();
+    let id = s.open_contested();
+
+    s.client.withdraw_contest(&id);
+    let deal = s.client.get_deal(&id);
+    assert_eq!(deal.status, DealStatus::Released);
+    assert!(deal.buyer_received);
+    assert_eq!(s.token.balance(&s.buyer), 900);
+    assert_eq!(s.token.balance(&s.store), 1_100);
+    assert_eq!(s.token.balance(&s.contract), 0);
+
+    s.assert_no_further_payout(id);
+}
+
+#[test]
+fn contest4_mutual_split_exact_division_and_rounding_remainder_to_store() {
+    // 33.33% to buyer: 100 * 3333 / 10000 = 33 (floor), remainder 1 to store.
+    let s = setup();
+    let id = s.open_contested();
+    s.client.propose_split(&id, &s.buyer, &3_333u32);
+    s.client.accept_split(&id, &s.store, &3_333u32);
+
+    let deal = s.client.get_deal(&id);
+    assert_eq!(deal.status, DealStatus::Settled);
+    assert!(!deal.buyer_received);
+    // Buyer: 900 + 33 = 933. Store: 980 + 67 + 20 guarantee = 1067.
+    assert_eq!(s.token.balance(&s.buyer), 933);
+    assert_eq!(s.token.balance(&s.store), 1_067);
+    assert_eq!(s.token.balance(&s.contract), 0);
+
+    // Store proposes 70% to buyer; buyer accepts: exact division.
+    let s2 = setup();
+    let id2 = s2.open_contested();
+    s2.client.propose_split(&id2, &s2.store, &7_000u32);
+    s2.client.accept_split(&id2, &s2.buyer, &7_000u32);
+    assert_eq!(s2.client.get_deal(&id2).status, DealStatus::Settled);
+    assert_eq!(s2.token.balance(&s2.buyer), 970);
+    assert_eq!(s2.token.balance(&s2.store), 1_030);
+    assert_eq!(s2.token.balance(&s2.contract), 0);
+}
+
+#[test]
+fn contest5_new_split_proposal_replaces_previous_and_stale_acceptance_refused() {
+    let s = setup();
+    let id = s.open_contested();
+
+    // No proposal yet.
+    assert_eq!(
+        s.client.try_accept_split(&id, &s.store, &7_000u32),
+        Err(Ok(Error::SplitProposalMissing))
+    );
+
+    s.client.propose_split(&id, &s.buyer, &7_000u32);
+    // Proposer cannot accept its own split.
+    assert_eq!(
+        s.client.try_accept_split(&id, &s.buyer, &7_000u32),
+        Err(Ok(Error::CannotAcceptOwnSplit))
+    );
+
+    // A new proposal replaces the previous one.
+    s.client.propose_split(&id, &s.store, &6_000u32);
+    let deal = s.client.get_deal(&id);
+    assert_eq!(deal.proposed_split_bps, Some(6_000));
+    assert_eq!(deal.split_proposed_by, Some(s.store.clone()));
+
+    // Accepting the stale 70% proposal is refused.
+    assert_eq!(
+        s.client.try_accept_split(&id, &s.buyer, &7_000u32),
+        Err(Ok(Error::StaleSplitProposal))
+    );
+    // Accepting the current 60% proposal works: buyer 60, store 40 + 20.
+    s.client.accept_split(&id, &s.buyer, &6_000u32);
+    assert_eq!(s.client.get_deal(&id).status, DealStatus::Settled);
+    assert_eq!(s.token.balance(&s.buyer), 960);
+    assert_eq!(s.token.balance(&s.store), 1_040);
+    assert_eq!(s.token.balance(&s.contract), 0);
+}
+
+#[test]
+fn contest6_contest_after_window_end_refused() {
+    let s = setup();
+    let id = s.open_default();
+    s.submit_timely_receipt(&id);
+    s.env.ledger().set_timestamp(WINDOW_END + 1);
+
+    assert_eq!(
+        s.client
+            .try_contest_delivery(&id, &hash(&s.env, 0xdd)),
+        Err(Ok(Error::ContestWindowClosed))
+    );
+    assert_eq!(s.client.get_deal(&id).contested_at, None);
+}
+
+#[test]
+fn contest7_contest_without_timely_receipt_refused() {
+    // No receipt at all.
+    let s = setup();
+    let id = s.open_default();
+    assert_eq!(
+        s.client
+            .try_contest_delivery(&id, &hash(&s.env, 0xdd)),
+        Err(Ok(Error::NoTimelyReceipt))
+    );
+
+    // Late receipt (after deadline) starts no inspection window.
+    let s2 = setup();
+    let id2 = s2.open_default();
+    s2.env.ledger().set_timestamp(DEADLINE + 1);
+    s2.client.submit_receipt(&id2, &hash(&s2.env, 0xcc));
+    assert_eq!(
+        s2.client
+            .try_contest_delivery(&id2, &hash(&s2.env, 0xdd)),
+        Err(Ok(Error::NoTimelyReceipt))
+    );
+    assert_eq!(s2.client.get_deal(&id2).contested_at, None);
+
+    // Invalid reason hash (zero) is refused while the window is open.
+    let s3 = setup();
+    let id3 = s3.open_default();
+    s3.submit_timely_receipt(&id3);
+    s3.env.ledger().set_timestamp(DEADLINE + 1);
+    assert_eq!(
+        s3.client
+            .try_contest_delivery(&id3, &hash(&s3.env, 0x00)),
+        Err(Ok(Error::InvalidContestReason))
+    );
+}
+
+#[test]
+fn contest8_store_cannot_contest_and_double_contest_refused() {
+    // Double contest by the buyer.
+    let s = setup();
+    let id = s.open_contested();
+    assert_eq!(
+        s.client
+            .try_contest_delivery(&id, &hash(&s.env, 0xee)),
+        Err(Ok(Error::ContestAlreadyOpen))
+    );
+
+    // Contest actions require an open contest and valid split bounds.
+    let s2 = setup();
+    let id2 = s2.open_default();
+    s2.submit_timely_receipt(&id2);
+    s2.env.ledger().set_timestamp(DEADLINE + 1);
+    assert_eq!(
+        s2.client.try_accept_contest(&id2),
+        Err(Ok(Error::ContestNotOpen))
+    );
+    assert_eq!(
+        s2.client.try_withdraw_contest(&id2),
+        Err(Ok(Error::ContestNotOpen))
+    );
+    assert_eq!(
+        s2.client.try_propose_split(&id2, &s2.buyer, &5_000u32),
+        Err(Ok(Error::ContestNotOpen))
+    );
+    assert_eq!(
+        s2.client.try_accept_split(&id2, &s2.store, &5_000u32),
+        Err(Ok(Error::ContestNotOpen))
+    );
+    s2.client.contest_delivery(&id2, &hash(&s2.env, 0xdd));
+    assert_eq!(
+        s2.client.try_propose_split(&id2, &s2.buyer, &10_001u32),
+        Err(Ok(Error::InvalidSplit))
+    );
+    let outsider = Address::generate(&s2.env);
+    assert_eq!(
+        s2.client.try_propose_split(&id2, &outsider, &5_000u32),
+        Err(Ok(Error::NotDealParty))
+    );
+}
+
+#[test]
+fn contest9_store_cannot_contest_without_buyer_auth() {
+    // Store auth alone cannot open a contest: require_auth is on the buyer.
+    let s = setup();
+    let id = s.open_default();
+    s.submit_timely_receipt(&id);
+    s.env.ledger().set_timestamp(DEADLINE + 1);
+    let reason = hash(&s.env, 0xdd);
+
+    s.env.mock_auths(&[MockAuth {
+        address: &s.store,
+        invoke: &MockAuthInvoke {
+            contract: &s.contract,
+            fn_name: "contest_delivery",
+            args: (id, reason.clone()).into_val(&s.env),
+            sub_invokes: &[],
+        },
+    }]);
+    let result = s.client.try_contest_delivery(&id, &reason);
+    assert!(result.is_err(), "store authorization must not allow contest_delivery");
+    assert_eq!(s.client.get_deal(&id).contested_at, None);
+}
+
+#[test]
+fn contest10_no_payout_after_any_terminal_settlement() {
+    // Accepted contest → Settled.
+    let a = setup();
+    let id_a = a.open_contested();
+    a.client.accept_contest(&id_a);
+    a.assert_no_further_payout(id_a);
+
+    // Withdrawn contest → Released.
+    let b = setup();
+    let id_b = b.open_contested();
+    b.client.withdraw_contest(&id_b);
+    b.assert_no_further_payout(id_b);
+
+    // Accepted split → Settled.
+    let c = setup();
+    let id_c = c.open_contested();
+    c.client.propose_split(&id_c, &c.buyer, &7_000u32);
+    c.client.accept_split(&id_c, &c.store, &7_000u32);
+    c.assert_no_further_payout(id_c);
 }

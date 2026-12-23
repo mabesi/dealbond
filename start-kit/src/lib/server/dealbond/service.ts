@@ -32,7 +32,7 @@ export type SessionDeal = {
     guaranteeXlm: number;
     deadline: number;
     dealHash: string;
-    status: 'open' | 'released' | 'refunded';
+    status: 'open' | 'released' | 'refunded' | 'settled';
     inspectionWindowSeconds: number;
     receiptAt: number | null;
     inspectionEndsAt: number | null;
@@ -41,12 +41,28 @@ export type SessionDeal = {
     receiptSignature: string | null;
     receiptText: string | null;
     receiptSubmitted: boolean;
+    contestReason: string | null;
+    contestReasonHash: string | null;
+    contestedAt: number | null;
+    splitBps: number | null;
+    splitProposedBy: 'buyer' | 'store' | null;
+    settlement: {
+        outcome: 'split' | 'contest_accepted' | 'withdrawn';
+        buyerShareXlm: string;
+        storeShareXlm: string;
+        guaranteeXlm: string;
+    } | null;
     tx: {
         open?: string;
         receipt?: string;
         release?: string;
         inspectionRelease?: string;
         refund?: string;
+        contest?: string;
+        splitPropose?: string;
+        splitSettle?: string;
+        contestAccept?: string;
+        contestWithdraw?: string;
     };
     modes: SubmissionMode[];
 };
@@ -101,7 +117,12 @@ export function validateCap(capXlm: unknown): number {
 }
 
 export function validateScenario(scenario: unknown): Scenario {
-    if (scenario !== 'delivered' && scenario !== 'missed' && scenario !== 'silence') {
+    if (
+        scenario !== 'delivered' &&
+        scenario !== 'missed' &&
+        scenario !== 'silence' &&
+        scenario !== 'contest'
+    ) {
         throw new ContractCallError('INVALID_SCENARIO');
     }
     return scenario;
@@ -164,7 +185,7 @@ export function startNegotiation(capRaw: unknown, scenarioRaw: unknown): StartNe
                   `The money goes to the store assistant's wallet (${storeAddress.slice(0, 6)}…${storeAddress.slice(-4)}).`,
                   `The store assistant locks ${guarantee} XLM (${STORE_RULES.guaranteePercent}%) as a guarantee in the same escrow.`,
                   `Delivery deadline: ${outcome.deadlineLabel}.`,
-                  `Inspection window: ${outcome.inspectionWindowLabel}. If the store records delivery on time, you have ${inspectionWindowPhrase(outcome.inspectionWindowSeconds)} to confirm; silence after that releases the payment and the guarantee to the store.`,
+                  `Inspection window: ${outcome.inspectionWindowLabel}. If the store records delivery on time, you have ${inspectionWindowPhrase(outcome.inspectionWindowSeconds)} to confirm or contest the delivery; silence after that releases the payment and the guarantee to the store.`,
                   `When delivery is confirmed with the store's signed receipt and your "received" confirmation inside the window, the store receives ${price} XLM and gets its ${guarantee} XLM guarantee back.`,
                   `If the store does not record a receipt by the delivery deadline, you get ${price} XLM plus the store's ${guarantee} XLM guarantee back.`,
               ],
@@ -313,6 +334,12 @@ export async function approveDeal(
         receiptSignature: null,
         receiptText: null,
         receiptSubmitted: false,
+        contestReason: null,
+        contestReasonHash: null,
+        contestedAt: null,
+        splitBps: null,
+        splitProposedBy: null,
+        settlement: null,
         tx: { open: result.hash },
         modes: [result.mode],
     };
@@ -380,6 +407,102 @@ export async function confirmReceived(session: DemoSession): Promise<DealView> {
     deal.status = 'released';
     deal.buyerReceived = true;
     deal.tx.release = result.hash;
+    deal.modes.push(result.mode);
+    return buildDealView(session);
+}
+
+export async function contestDelivery(session: DemoSession, reasonRaw: unknown): Promise<DealView> {
+    const deal = session.deal;
+    if (!deal) throw new ContractCallError('NO_DEAL');
+    if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
+    if (!deal.receiptSubmitted || deal.inspectionEndsAt === null) {
+        throw new ContractCallError('INSPECTION_NOT_STARTED');
+    }
+    if (typeof reasonRaw !== 'string') throw new ContractCallError('INVALID_REASON');
+    const reason = reasonRaw.trim();
+    if (reason.length < 1 || reason.length > 300) throw new ContractCallError('INVALID_REASON');
+
+    const reasonHash = sha256Hex(reason);
+    const result = await invokeContract({
+        method: 'contest_delivery',
+        args: [u64(deal.id), scBytes(reasonHash)],
+        source: session.buyer,
+    });
+    deal.contestReason = reason;
+    deal.contestReasonHash = reasonHash;
+    deal.contestedAt = Math.floor(Date.now() / 1000);
+    deal.tx.contest = result.hash;
+    deal.modes.push(result.mode);
+    return buildDealView(session);
+}
+
+export async function proposeSplit(session: DemoSession, buyerShareBpsRaw: unknown): Promise<DealView> {
+    const deal = session.deal;
+    if (!deal) throw new ContractCallError('NO_DEAL');
+    if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
+    if (deal.contestedAt === null) throw new ContractCallError('CONTEST_NOT_OPEN');
+    if (
+        typeof buyerShareBpsRaw !== 'number' ||
+        !Number.isInteger(buyerShareBpsRaw) ||
+        buyerShareBpsRaw < 0 ||
+        buyerShareBpsRaw > 10_000
+    ) {
+        throw new ContractCallError('INVALID_SPLIT');
+    }
+    const result = await invokeContract({
+        method: 'propose_split',
+        args: [
+            u64(deal.id),
+            addressScVal(session.buyer.publicKey()),
+            nativeToScVal(buyerShareBpsRaw, { type: 'u32' }),
+        ],
+        source: session.buyer,
+    });
+    deal.splitBps = buyerShareBpsRaw;
+    deal.splitProposedBy = 'buyer';
+    deal.tx.splitPropose = result.hash;
+    deal.modes.push(result.mode);
+    return buildDealView(session);
+}
+
+export async function acceptSplit(session: DemoSession, buyerShareBpsRaw: unknown): Promise<DealView> {
+    const deal = session.deal;
+    if (!deal) throw new ContractCallError('NO_DEAL');
+    if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
+    if (deal.contestedAt === null) throw new ContractCallError('CONTEST_NOT_OPEN');
+    if (
+        typeof buyerShareBpsRaw !== 'number' ||
+        !Number.isInteger(buyerShareBpsRaw) ||
+        buyerShareBpsRaw < 0 ||
+        buyerShareBpsRaw > 10_000
+    ) {
+        throw new ContractCallError('INVALID_SPLIT');
+    }
+    if (deal.splitBps === null) throw new ContractCallError('SPLIT_PROPOSAL_MISSING');
+    if (deal.splitProposedBy === 'store') throw new ContractCallError('CANNOT_ACCEPT_OWN_SPLIT');
+    if (deal.splitBps !== buyerShareBpsRaw) throw new ContractCallError('STALE_SPLIT_PROPOSAL');
+
+    const result = await invokeContract({
+        method: 'accept_split',
+        args: [
+            u64(deal.id),
+            addressScVal(session.store.publicKey()),
+            nativeToScVal(buyerShareBpsRaw, { type: 'u32' }),
+        ],
+        source: session.store,
+    });
+
+    const priceStroops = xlmToStroops(deal.priceXlm);
+    const buyerShare = (priceStroops * BigInt(buyerShareBpsRaw)) / 10_000n;
+    const storeShare = priceStroops - buyerShare;
+    deal.status = 'settled';
+    deal.settlement = {
+        outcome: 'split',
+        buyerShareXlm: formatXlm(buyerShare),
+        storeShareXlm: formatXlm(storeShare),
+        guaranteeXlm: formatXlm(xlmToStroops(deal.guaranteeXlm)),
+    };
+    deal.tx.splitSettle = result.hash;
     deal.modes.push(result.mode);
     return buildDealView(session);
 }
@@ -510,6 +633,12 @@ export async function buildDealView(session: DemoSession): Promise<DealView> {
         receiptHash: deal.receiptHash,
         receiptSignature: deal.receiptSignature,
         receiptText: deal.receiptText,
+        contestReason: deal.contestReason,
+        contestReasonHash: deal.contestReasonHash,
+        contestedAt: deal.contestedAt,
+        splitBps: deal.splitBps,
+        splitProposedBy: deal.splitProposedBy,
+        settlement: deal.settlement,
         tx: deal.tx,
         txMode,
         balances,

@@ -1,5 +1,11 @@
 # DB-010 — Delivery contest during the inspection window
 
+Status: done (2026-12-23)
+
+## Claims
+
+- 2026-12-23 — Implemented, tested and redeployed to Stellar testnet by the implementation agent; see [`docs/changes/0024-delivery-contest.md`](../changes/0024-delivery-contest.md). Public demo deployment, DNS, VPS and relayer key were not touched.
+
 ## Decision
 
 Approved by the owner on December 23, 2026. Implement a buyer contest

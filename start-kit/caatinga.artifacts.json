@@ -4,9 +4,9 @@
     "testnet": {
       "contracts": {
         "dealbond": {
-          "contractId": "CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX",
-          "wasmHash": "14a5c4765db5851af2076121ff045029803fddb7362eb39d8f6c96a8a6fad82a",
-          "deployedAt": "2026-12-23T17:17:29.923Z",
+          "contractId": "CC65GP7VBSWDYK2QOWIMNTMN56EWA4CJLZBC2SBMRBFQM6TJ3GYK5HNC",
+          "wasmHash": "1ad22ee38d872ed8805e418f4a998d7b38762a0813a3f178337e30dd0a326259",
+          "deployedAt": "2026-12-23T17:45:19.848Z",
           "sourcePath": "./contracts/dealbond",
           "wasmPath": "./target/wasm32v1-none/release/dealbond.wasm",
           "dependencies": [],
@@ -27,16 +27,32 @@
                 "timestamp": "2026-12-21T15:39:28.291Z",
                 "checksum": "4750d05f8e3691eea18ab8229dbf259af5bc6509e4dcaf0630becaad7ebf3462"
               }
+            },
+            {
+              "contractId": "CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX",
+              "wasmHash": "14a5c4765db5851af2076121ff045029803fddb7362eb39d8f6c96a8a6fad82a",
+              "deployedAt": "2026-12-23T17:17:29.923Z",
+              "supersededAt": "2026-12-23T17:45:19.848Z",
+              "reason": "force-redeploy",
+              "upgradeType": "new-contract",
+              "metadata": {
+                "gitCommit": "a3253bb35747f9d4a8b8584e5eeba96b9135a123",
+                "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                "caatingaVersion": "3.14.2",
+                "network": "testnet",
+                "timestamp": "2026-12-23T17:17:29.919Z",
+                "checksum": "14a5c4765db5851af2076121ff045029803fddb7362eb39d8f6c96a8a6fad82a"
+              }
             }
           ],
           "upgradeStrategy": "redeploy",
           "metadata": {
-            "gitCommit": "a3253bb35747f9d4a8b8584e5eeba96b9135a123",
+            "gitCommit": "786c6f1fe4bb1cc75a53e0b556119006a7735812",
             "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
             "caatingaVersion": "3.14.2",
             "network": "testnet",
-            "timestamp": "2026-12-23T17:17:29.919Z",
-            "checksum": "14a5c4765db5851af2076121ff045029803fddb7362eb39d8f6c96a8a6fad82a"
+            "timestamp": "2026-12-23T17:45:19.844Z",
+            "checksum": "1ad22ee38d872ed8805e418f4a998d7b38762a0813a3f178337e30dd0a326259"
           }
         }
       },

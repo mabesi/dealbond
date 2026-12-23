@@ -62,9 +62,13 @@ DealBond lets two AI assistants negotiate a purchase inside the store's
 rules, turns the agreed deal into a readable summary for the owner to
 approve, and holds the payment in a Soroban escrow on Stellar testnet.
 A timely receipt starts the inspection window agreed in the deal: the
-buyer can confirm inside it, or silence until it ends releases the payment
-to the store. If no receipt is recorded by the delivery deadline, the
-buyer gets the amount back plus the store's 20% guarantee.
+buyer can confirm inside it, contest the delivery with a reason, or stay
+silent until it ends and release the payment to the store. A contest
+freezes automatic outcomes until the two sides settle by store acceptance,
+buyer withdrawal or a mutual split; with no agreement the funds stay locked
+(no external arbitrator in this prototype). If no receipt is recorded by
+the delivery deadline, the buyer gets the amount back plus the store's 20%
+guarantee.
 
 Built for **Stellar Hacks: Full Orbit** (submission by December 29, 2026).
 Testnet only: no real funds, no real keys.
@@ -98,7 +102,19 @@ One Soroban contract, two locks:
    guarantee to the store. If the buyer stays silent until the window
    ends, anyone can call the inspection release and the payment plus the
    guarantee go to the store exactly once.
-5. **No timely receipt → refund with guarantee.** Recording a receipt
+5. **Contest inside the window → mutual settlement.** While the
+   inspection window opened by a timely receipt is open, only the buyer
+   may contest the delivery with a readable reason; the reason text stays
+   off-chain and only its hash is recorded on-chain. A contest freezes
+   confirm, refund and inspection release. Three terminal settlement
+   paths, each paid exactly once: the store accepts the contest (amount
+   refunded to the buyer, guarantee returned to the store); the buyer
+   withdraws (settles as released to the store); or both sides accept the
+   same mutual split proposal (buyer gets `amount * bps / 10000` rounded
+   down, the remainder plus the guarantee go to the store). With no
+   agreement the funds stay locked — that is the stated prototype limit;
+   arbitration stays on the roadmap and is not implemented.
+6. **No timely receipt → refund with guarantee.** Recording a receipt
    after the original deadline starts no window and blocks nothing. If no
    timely receipt exists when the deadline passes, anyone can trigger the
    refund: the buyer gets the amount back plus the store's 20% guarantee.
@@ -110,23 +126,36 @@ Contract states (source of truth):
 - `Open` — two locks held. A receipt recorded at or before the deadline
   sets `receipt_at` and opens the inspection window (`receipt_at +
   inspection_window_seconds`). A late receipt records its hash only; it
-  never starts a window.
-- `Released` — terminal: either the buyer confirmed inside the window
-  (`buyer_received = true`), or the window ended in silence and
+  never starts a window. Inside the window the buyer may call
+  `contest_delivery(reason_hash)`, recording `contested_at` and only the
+  reason hash. While contested, confirm, refund and inspection release are
+  refused (`ContestOpen`).
+- `Released` — terminal: the buyer confirmed inside the window
+  (`buyer_received = true`), the window ended in silence and
   `claim_release_after_inspection` paid the store (`buyer_received =
-  false`). Every later release/confirm/refund call is refused.
+  false`), or the buyer withdrew the contest (`withdraw_contest`, settled
+  as released with `buyer_received = true`). Every later call is refused.
 - `Refunded` — terminal: no timely receipt existed after the deadline and
   `claim_refund` returned the amount plus the guarantee to the buyer.
   Every later call is refused.
+- `Settled` — terminal: the contest ended by `accept_contest` (amount
+  refunded to the buyer, guarantee returned to the store) or by
+  `accept_split` (buyer share `amount * bps / 10000` rounded down; the
+  remainder and the guarantee go to the store). Every later call is
+  refused.
 
 Derived states shown by the API and demo: `negotiating` →
 `awaiting_approval` → `locked` → `receipt_recorded` (inspection window
 open) → `inspection_ended` (silence release due) → `released`, or
 `locked` → `expired` (deadline passed with no timely receipt) →
-`refunded`; `declined` ends an unopened deal with nothing locked. While
-the inspection window is open, `claim_refund` is refused; after a timely
-receipt it is refused permanently (the silence outcome belongs to the
-store). Dispute and arbitration are declared roadmap, not implemented.
+`refunded`; inside `receipt_recorded`, a buyer contest moves to
+`contested`, which settles to `settled` (store accepts or mutual split)
+or `released` (buyer withdraws). `declined` ends an unopened deal with
+nothing locked. While the inspection window is open, `claim_refund` is
+refused; after a timely receipt it is refused permanently (the silence
+outcome belongs to the store). If a contest opens and the parties never
+agree, funds remain locked; there is no external arbitrator — dispute
+resolution and arbitration are declared roadmap, not implemented.
 
 Safety rules by design: the assistant never holds the owner's key;
 payment requires explicit approval with amount and destination shown in
@@ -144,18 +173,23 @@ on-chain, only hashes and amounts.
   records the scope and the decisions closed on December 21, 2026.
 - NearX Start Kit installed under `start-kit/` on December 21, 2026
   ([change 0006](docs/changes/0006-start-kit-installed-and-tests-green.md)).
-- **DealBond contract** with the inspection window (DB-009) deployed to
-  Stellar testnet on December 23, 2026: one contract, two locks
-  (`open_deal`, `submit_receipt`, `confirm_received`, `claim_refund`,
-  `claim_release_after_inspection`), with 17 contract tests passing —
-  including the 8 inspection-window cases
-  ([change 0023](docs/changes/0023-inspection-window.md)). Testnet
+- **DealBond contract** with the inspection window and delivery contest
+  (DB-009, DB-010) deployed to Stellar testnet on December 23, 2026: one
+  contract, two locks (`open_deal`, `submit_receipt`,
+  `confirm_received`, `claim_refund`, `claim_release_after_inspection`,
+  `contest_delivery`, `accept_contest`, `withdraw_contest`,
+  `propose_split`, `accept_split`), with 27 contract tests passing —
+  including the inspection-window cases and the contest cases
+  ([change 0024](docs/changes/0024-delivery-contest.md)). Testnet
   contract:
-  [`CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX`](https://stellar.expert/explorer/testnet/contract/CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX).
-  The previous deployment (`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`,
-  [change 0007](docs/changes/0007-contract-and-testnet-demo.md)) remains
-  on testnet for the existing public demo; republishing the public demo
-  is a separate owner step and was not touched by this change.
+  [`CC65GP7VBSWDYK2QOWIMNTMN56EWA4CJLZBC2SBMRBFQM6TJ3GYK5HNC`](https://stellar.expert/explorer/testnet/contract/CC65GP7VBSWDYK2QOWIMNTMN56EWA4CJLZBC2SBMRBFQM6TJ3GYK5HNC).
+  Previous contracts `CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX`
+  (DB-009, [change 0023](docs/changes/0023-inspection-window.md)) and
+  `CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`
+  (DB-007, [change 0007](docs/changes/0007-contract-and-testnet-demo.md))
+  remain in the artifacts history on testnet. The public demo deployment
+  was not touched by this change; republishing it is a separate owner
+  step.
 - **Public demo live** at
   [dealbond.mabesi.com.br](https://dealbond.mabesi.com.br) since
   December 21, 2026 (DB-008 executed,
@@ -168,10 +202,12 @@ on-chain, only hashes and amounts.
 - **Demo** on `start-kit/`: two simulated assistants negotiate inside the
   store's rules and the owner's spending cap; the owner approves a
   readable agreement with delivery deadline, inspection window and 20%
-  guarantee; three outcomes work end to end (confirmed delivery releasing
+  guarantee; four outcomes work end to end (confirmed delivery releasing
   both locks, inspection silence releasing the payment plus guarantee to
-  the store, and no timely receipt refunding the amount plus the store's
-  20% guarantee); the receipt shows the deal hash and transaction links. The demo runs with relayer-sponsored fees when
+  the store, no timely receipt refunding the amount plus the store's 20%
+  guarantee, and delivered-on-time buyer contest settled by a mutual
+  70/30 split with the reason hash, split amounts and returned guarantee);
+  the receipt shows the deal hash and transaction links. The demo runs with relayer-sponsored fees when
   `PRIVATE_RELAYER_API_KEY` is set in `start-kit/.env`, and also works
   without the relayer (direct submission from the disposable demo
   wallets).
@@ -187,7 +223,12 @@ on-chain, only hashes and amounts.
   scenes end to end: delivery confirmed, releasing both locks, and
   deadline missed, refunding the amount plus the store's 20% guarantee.
   Refusal checks, decline and key revocation were also verified with
-  real assistants on Stellar testnet. See the
+  real assistants on Stellar testnet; the local real-assistant script now
+  also runs the inspection-window silence scene (Scene C) and the delivery
+  contest scenes (Scenes D–F: mutual split, store accepts, buyer
+  withdraws; contest, acceptance and withdrawal are owner page actions,
+  split proposals/acceptance are assistant API actions) for 33 checks.
+  See the
   [assistant API](docs/assistant-api.md), the
   [real-assistant test script](docs/real-assistant-test.md) and changes
   [0010](docs/changes/0010-assistant-communication-api.md),
@@ -196,6 +237,9 @@ on-chain, only hashes and amounts.
   [0013](docs/changes/0013-real-assistant-test-script.md).
 - The demo uses disposable testnet wallets generated for each
   negotiation; passkey sign-in is not wired into the demo flow yet.
+- Dispute resolution beyond mutual agreement is not implemented: with no
+  agreement in a contest, funds stay locked; external arbitration remains
+  roadmap.
 - Next step: polish, README refresh and clean-clone test on December
   26–28, then submit on December 29 before 17:00 (America/Sao_Paulo).
 

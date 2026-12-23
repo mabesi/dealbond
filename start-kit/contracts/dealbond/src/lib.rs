@@ -32,6 +32,17 @@ pub enum Error {
     InspectionWindowEnded = 12,
     RefundBlockedByReceipt = 13,
     InspectionReleaseUnavailable = 14,
+    ContestAlreadyOpen = 15,
+    ContestNotOpen = 16,
+    ContestWindowClosed = 17,
+    NoTimelyReceipt = 18,
+    InvalidSplit = 19,
+    StaleSplitProposal = 20,
+    CannotAcceptOwnSplit = 21,
+    ContestOpen = 22,
+    InvalidContestReason = 23,
+    NotDealParty = 24,
+    SplitProposalMissing = 25,
 }
 
 #[contracttype]
@@ -41,6 +52,7 @@ pub enum DealStatus {
     Open = 0,
     Released = 1,
     Refunded = 2,
+    Settled = 3,
 }
 
 #[contracttype]
@@ -62,6 +74,12 @@ pub struct Deal {
     /// deadline. A late receipt never starts an inspection window.
     pub receipt_at: Option<u64>,
     pub buyer_received: bool,
+    /// Contest opened by the buyer inside the inspection window.
+    pub contested_at: Option<u64>,
+    pub contest_reason_hash: Option<BytesN<32>>,
+    /// Latest mutual split proposal while contested (buyer share in bps).
+    pub proposed_split_bps: Option<u32>,
+    pub split_proposed_by: Option<Address>,
 }
 
 #[contracttype]
@@ -135,6 +153,10 @@ impl DealBond {
             receipt_hash: None,
             receipt_at: None,
             buyer_received: false,
+            contested_at: None,
+            contest_reason_hash: None,
+            proposed_split_bps: None,
+            split_proposed_by: None,
         };
         Self::save(&env, id, &deal);
         Ok(id)
@@ -188,6 +210,9 @@ impl DealBond {
         if deal.status != DealStatus::Open {
             return Err(Error::DealNotOpen);
         }
+        if deal.contested_at.is_some() {
+            return Err(Error::ContestOpen);
+        }
         let receipt_at = match deal.receipt_at {
             Some(at) => at,
             None => {
@@ -218,6 +243,9 @@ impl DealBond {
 
         if deal.status != DealStatus::Open {
             return Err(Error::DealNotOpen);
+        }
+        if deal.contested_at.is_some() {
+            return Err(Error::ContestOpen);
         }
         let now = env.ledger().timestamp();
         if let Some(receipt_at) = deal.receipt_at {
@@ -250,6 +278,9 @@ impl DealBond {
         if deal.status != DealStatus::Open {
             return Err(Error::DealNotOpen);
         }
+        if deal.contested_at.is_some() {
+            return Err(Error::ContestOpen);
+        }
         let receipt_at = match deal.receipt_at {
             Some(at) => at,
             None => return Err(Error::InspectionReleaseUnavailable),
@@ -264,6 +295,177 @@ impl DealBond {
             (window_end, deal.amount + deal.guarantee),
         );
         Self::release_to_store(&env, &mut deal);
+        Self::save(&env, deal_id, &deal);
+        Ok(())
+    }
+
+    /// Buyer contests the delivery inside the inspection window. Only the
+    /// buyer can call it; the reason text stays off-chain and only its hash is
+    /// recorded. While the contest is open, every automatic outcome is frozen.
+    pub fn contest_delivery(
+        env: Env,
+        deal_id: u64,
+        reason_hash: BytesN<32>,
+    ) -> Result<(), Error> {
+        let mut deal = Self::load(&env, deal_id)?;
+        deal.buyer.require_auth();
+
+        if deal.status != DealStatus::Open {
+            return Err(Error::DealNotOpen);
+        }
+        if deal.contested_at.is_some() {
+            return Err(Error::ContestAlreadyOpen);
+        }
+        let receipt_at = match deal.receipt_at {
+            Some(at) => at,
+            None => return Err(Error::NoTimelyReceipt),
+        };
+        let window_end = receipt_at + deal.inspection_window_seconds;
+        let now = env.ledger().timestamp();
+        if now > window_end {
+            return Err(Error::ContestWindowClosed);
+        }
+        if reason_hash == zero_hash(&env) || reason_hash == deal.deal_hash {
+            return Err(Error::InvalidContestReason);
+        }
+
+        deal.contested_at = Some(now);
+        deal.contest_reason_hash = Some(reason_hash.clone());
+        env.events().publish(
+            (Symbol::new(&env, "delivery_contested"), deal_id),
+            (reason_hash, now),
+        );
+        Self::save(&env, deal_id, &deal);
+        Ok(())
+    }
+
+    /// Store accepts the buyer's contest: the deal amount is refunded to the
+    /// buyer and the guarantee returns to the store (delivery was on time).
+    pub fn accept_contest(env: Env, deal_id: u64) -> Result<(), Error> {
+        let mut deal = Self::load(&env, deal_id)?;
+        if deal.status != DealStatus::Open {
+            return Err(Error::DealNotOpen);
+        }
+        deal.store.require_auth();
+        if deal.contested_at.is_none() {
+            return Err(Error::ContestNotOpen);
+        }
+
+        deal.status = DealStatus::Settled;
+        let token_client = token::Client::new(&env, &deal.token);
+        let contract = env.current_contract_address();
+        token_client.transfer(&contract, &deal.buyer, &deal.amount);
+        token_client.transfer(&contract, &deal.store, &deal.guarantee);
+        env.events().publish(
+            (Symbol::new(&env, "contest_accepted"), deal_id),
+            (deal.amount, deal.guarantee),
+        );
+        Self::save(&env, deal_id, &deal);
+        Ok(())
+    }
+
+    /// Buyer withdraws the contest: the deal settles as released, paying the
+    /// amount to the store and returning the guarantee to it.
+    pub fn withdraw_contest(env: Env, deal_id: u64) -> Result<(), Error> {
+        let mut deal = Self::load(&env, deal_id)?;
+        if deal.status != DealStatus::Open {
+            return Err(Error::DealNotOpen);
+        }
+        deal.buyer.require_auth();
+        if deal.contested_at.is_none() {
+            return Err(Error::ContestNotOpen);
+        }
+
+        deal.buyer_received = true;
+        Self::release_to_store(&env, &mut deal);
+        env.events()
+            .publish((Symbol::new(&env, "contest_withdrawn"), deal_id), deal.amount);
+        Self::save(&env, deal_id, &deal);
+        Ok(())
+    }
+
+    /// Either side proposes a mutual split of the deal amount while a contest
+    /// is open: `buyer_share_bps` in basis points (0–10000). A new proposal
+    /// replaces the previous one.
+    pub fn propose_split(
+        env: Env,
+        deal_id: u64,
+        proposer: Address,
+        buyer_share_bps: u32,
+    ) -> Result<(), Error> {
+        let mut deal = Self::load(&env, deal_id)?;
+        if deal.status != DealStatus::Open {
+            return Err(Error::DealNotOpen);
+        }
+        proposer.require_auth();
+        if proposer != deal.buyer && proposer != deal.store {
+            return Err(Error::NotDealParty);
+        }
+        if deal.contested_at.is_none() {
+            return Err(Error::ContestNotOpen);
+        }
+        if buyer_share_bps > 10_000 {
+            return Err(Error::InvalidSplit);
+        }
+
+        deal.proposed_split_bps = Some(buyer_share_bps);
+        deal.split_proposed_by = Some(proposer);
+        env.events().publish(
+            (Symbol::new(&env, "split_proposed"), deal_id),
+            buyer_share_bps,
+        );
+        Self::save(&env, deal_id, &deal);
+        Ok(())
+    }
+
+    /// The other side accepts the exact current split proposal. A stale
+    /// proposal (replaced by a newer one) or one's own proposal is refused.
+    /// Buyer gets `amount * buyer_share_bps / 10000`; the rounding remainder
+    /// and the guarantee go back to the store.
+    pub fn accept_split(
+        env: Env,
+        deal_id: u64,
+        accepter: Address,
+        buyer_share_bps: u32,
+    ) -> Result<(), Error> {
+        let mut deal = Self::load(&env, deal_id)?;
+        if deal.status != DealStatus::Open {
+            return Err(Error::DealNotOpen);
+        }
+        accepter.require_auth();
+        if accepter != deal.buyer && accepter != deal.store {
+            return Err(Error::NotDealParty);
+        }
+        if deal.contested_at.is_none() {
+            return Err(Error::ContestNotOpen);
+        }
+        let (proposer, proposed) = match (deal.split_proposed_by.clone(), deal.proposed_split_bps) {
+            (Some(by), Some(bps)) => (by, bps),
+            _ => return Err(Error::SplitProposalMissing),
+        };
+        if accepter == proposer {
+            return Err(Error::CannotAcceptOwnSplit);
+        }
+        if buyer_share_bps != proposed {
+            return Err(Error::StaleSplitProposal);
+        }
+
+        let buyer_share = deal
+            .amount
+            .checked_mul(buyer_share_bps as i128)
+            .ok_or(Error::InvalidSplit)?
+            / 10_000;
+        let store_share = deal.amount - buyer_share;
+        let token_client = token::Client::new(&env, &deal.token);
+        let contract = env.current_contract_address();
+        token_client.transfer(&contract, &deal.buyer, &buyer_share);
+        token_client.transfer(&contract, &deal.store, &store_share);
+        token_client.transfer(&contract, &deal.store, &deal.guarantee);
+        deal.status = DealStatus::Settled;
+        env.events().publish(
+            (Symbol::new(&env, "split_settled"), deal_id),
+            (buyer_share_bps, buyer_share, store_share),
+        );
         Self::save(&env, deal_id, &deal);
         Ok(())
     }

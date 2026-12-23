@@ -445,6 +445,18 @@
                   },
                   {
                     "key": {
+                      "symbol": "contest_reason_hash"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "contested_at"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
                       "symbol": "deadline"
                     },
                     "val": {
@@ -477,6 +489,12 @@
                   },
                   {
                     "key": {
+                      "symbol": "proposed_split_bps"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
                       "symbol": "receipt_at"
                     },
                     "val": {
@@ -490,6 +508,12 @@
                     "val": {
                       "bytes": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "split_proposed_by"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {
@@ -569,6 +593,18 @@
                   },
                   {
                     "key": {
+                      "symbol": "contest_reason_hash"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "contested_at"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
                       "symbol": "deadline"
                     },
                     "val": {
@@ -601,6 +637,12 @@
                   },
                   {
                     "key": {
+                      "symbol": "proposed_split_bps"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
                       "symbol": "receipt_at"
                     },
                     "val": "void"
@@ -608,6 +650,12 @@
                   {
                     "key": {
                       "symbol": "receipt_hash"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "split_proposed_by"
                     },
                     "val": "void"
                   },

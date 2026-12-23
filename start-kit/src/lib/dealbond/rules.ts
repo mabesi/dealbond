@@ -13,9 +13,11 @@ export const STORE_RULES = {
     inspectionWindowSeconds: 2 * 60,
     silenceInspectionWindowSeconds: 20,
     maxInspectionWindowSeconds: 7 * 24 * 60 * 60,
+    contestDemoReason: 'The keyboard arrived with a cracked case.',
+    contestDemoBuyerShareBps: 7_000,
 } as const;
 
-export type Scenario = 'delivered' | 'missed' | 'silence';
+export type Scenario = 'delivered' | 'missed' | 'silence' | 'contest';
 
 export function guaranteeXlm(priceXlm: number): number {
     return Math.round((priceXlm * STORE_RULES.guaranteePercent) / 100 * 100) / 100;
@@ -40,7 +42,7 @@ export type DealView = {
     deadline: number;
     deadlineIso: string;
     dealHash: string;
-    status: 'open' | 'released' | 'refunded';
+    status: 'open' | 'released' | 'refunded' | 'settled';
     scenario: Scenario;
     buyerAddress: string;
     storeAddress: string;
@@ -52,12 +54,28 @@ export type DealView = {
     receiptHash: string | null;
     receiptSignature: string | null;
     receiptText: string | null;
+    contestReason: string | null;
+    contestReasonHash: string | null;
+    contestedAt: number | null;
+    splitBps: number | null;
+    splitProposedBy: 'buyer' | 'store' | null;
+    settlement: {
+        outcome: 'split' | 'contest_accepted' | 'withdrawn';
+        buyerShareXlm: string;
+        storeShareXlm: string;
+        guaranteeXlm: string;
+    } | null;
     tx: {
         open?: string;
         receipt?: string;
         release?: string;
         inspectionRelease?: string;
         refund?: string;
+        contest?: string;
+        splitPropose?: string;
+        splitSettle?: string;
+        contestAccept?: string;
+        contestWithdraw?: string;
     };
     txMode: 'sponsored' | 'direct' | 'mixed';
     balances: BalanceView;

@@ -64,10 +64,13 @@ O DealBond permite que dois assistentes de IA negociem uma compra dentro
 das regras da loja, transforma o acordo fechado em um resumo legível para
 o dono aprovar e segura o pagamento em um escrow Soroban na testnet da
 Stellar. Um recibo registrado no prazo inicia a janela de inspeção
-combinada no acordo: o comprador confirma dentro dela, ou o silêncio até o
-fim libera o pagamento para a loja. Se nenhum recibo for registrado até o
-prazo de entrega, o comprador recebe o valor de volta mais a garantia de
-20% da loja.
+combinada no acordo: o comprador confirma dentro dela, contesta a entrega
+com um motivo, ou o silêncio até o fim libera o pagamento para a loja. Uma
+contestação congela os desfechos automáticos até as partes resolverem por
+aceite da loja, desistência do comprador ou divisão mútua; sem acordo os
+fundos ficam travados (não há árbitro externo neste protótipo). Se nenhum
+recibo for registrado até o prazo de entrega, o comprador recebe o valor
+de volta mais a garantia de 20% da loja.
 
 Feito para o **Stellar Hacks: Full Orbit** (submissão até 29 de dezembro
 de 2026). Só testnet: sem fundos reais, sem chaves reais.
@@ -102,7 +105,19 @@ Um contrato Soroban, duas travas:
    comprador ficar em silêncio até o fim da janela, qualquer pessoa pode
    chamar a liberação por inspeção e o valor mais a garantia vão para a
    loja exatamente uma vez.
-5. **Sem recibo no prazo → reembolso com garantia.** Registrar recibo
+5. **Contestação dentro da janela → acordo mútuo.** Enquanto a janela de
+   inspeção aberta por um recibo no prazo estiver aberta, só o comprador
+   pode contestar a entrega com um motivo legível; o texto do motivo fica
+   fora da cadeia e só o hash é registrado on-chain. A contestação congela
+   confirmação, reembolso e liberação por inspeção. Três caminhos
+   terminais, cada um pago exatamente uma vez: a loja aceita a contestação
+   (valor devolvido ao comprador, garantia devolvida à loja); o comprador
+   desiste (liquida como liberado para a loja); ou ambos aceitam a mesma
+   proposta de divisão (comprador recebe `valor * bps / 10000` arredondado
+   para baixo, o resto mais a garantia vão para a loja). Sem acordo os
+   fundos ficam travados — limite declarado do protótipo; arbitragem segue
+   no roadmap e não está implementada.
+6. **Sem recibo no prazo → reembolso com garantia.** Registrar recibo
    depois do prazo original não inicia janela e não bloqueia nada. Se não
    houver recibo no prazo quando o prazo vencer, qualquer pessoa pode
    acionar o reembolso: o comprador recebe o valor de volta mais a
@@ -115,24 +130,37 @@ Estados do contrato (fonte da verdade):
 - `Open` — as duas travas retidas. Um recibo registrado até o prazo grava
   `receipt_at` e abre a janela de inspeção (`receipt_at +
   inspection_window_seconds`). Recibo atrasado grava só o hash; nunca
-  inicia janela.
-- `Released` — terminal: ou o comprador confirmou dentro da janela
-  (`buyer_received = true`), ou a janela terminou em silêncio e
+  inicia janela. Dentro da janela o comprador pode chamar
+  `contest_delivery(reason_hash)`, gravando `contested_at` e só o hash do
+  motivo. Durante a contestação, confirmação, reembolso e liberação por
+  inspeção são recusados (`ContestOpen`).
+- `Released` — terminal: o comprador confirmou dentro da janela
+  (`buyer_received = true`), a janela terminou em silêncio e
   `claim_release_after_inspection` pagou a loja (`buyer_received =
-  false`). Qualquer nova liberação, confirmação ou reembolso é recusada.
+  false`), ou o comprador desistiu da contestação (`withdraw_contest`,
+  liquida como liberado com `buyer_received = true`). Qualquer nova
+  chamada é recusada.
 - `Refunded` — terminal: não havia recibo no prazo após o vencimento e
   `claim_refund` devolveu valor mais garantia ao comprador. Qualquer nova
   chamada é recusada.
+- `Settled` — terminal: a contestação terminou por `accept_contest` (valor
+  devolvido ao comprador, garantia devolvida à loja) ou por `accept_split`
+  (parte do comprador `valor * bps / 10000` arredondada para baixo; o
+  resto e a garantia vão para a loja). Qualquer nova chamada é recusada.
 
 Estados derivados mostrados pela API e pela demo: `negotiating` →
 `awaiting_approval` → `locked` → `receipt_recorded` (janela de inspeção
 aberta) → `inspection_ended` (liberação por silêncio devida) →
 `released`, ou `locked` → `expired` (prazo vencido sem recibo no prazo) →
-`refunded`; `declined` encerra um acordo não aberto sem nada travado.
-Enquanto a janela de inspeção está aberta, `claim_refund` é recusado;
-depois de um recibo no prazo, é recusado permanentemente (o desfecho de
-silêncio pertence à loja). Disputa e arbitragem são roadmap declarado, não
-implementado.
+`refunded`; dentro de `receipt_recorded`, uma contestação do comprador
+leva a `contested`, que liquida em `settled` (loja aceita ou divisão
+mútua) ou `released` (comprador desiste). `declined` encerra um acordo não
+aberto sem nada travado. Enquanto a janela de inspeção está aberta,
+`claim_refund` é recusado; depois de um recibo no prazo, é recusado
+permanentemente (o desfecho de silêncio pertence à loja). Se uma
+contestação abrir e as partes nunca chegarem a acordo, os fundos ficam
+travados; não há árbitro externo — resolução de disputas e arbitragem são
+roadmap declarado, não implementado.
 
 Regras de segurança por desenho: o assistente nunca segura a chave do
 dono; o pagamento exige aprovação explícita com valor e destino em
@@ -150,18 +178,23 @@ dado pessoal on-chain, só hashes e valores.
   registra o escopo e as decisões fechadas em 21 de dezembro de 2026.
 - NearX Start Kit instalado em `start-kit/` em 21 de dezembro de 2026
   ([mudança 0006](docs/changes/0006-start-kit-installed-and-tests-green.md)).
-- **Contrato DealBond** com a janela de inspeção (DB-009) publicado na
-  testnet da Stellar em 23 de dezembro de 2026: um contrato, duas travas
-  (`open_deal`, `submit_receipt`, `confirm_received`, `claim_refund`,
-  `claim_release_after_inspection`), com 17 testes de contrato passando —
-  incluindo os 8 casos da janela de inspeção
-  ([mudança 0023](docs/changes/0023-inspection-window.md)). Contrato na
+- **Contrato DealBond** com janela de inspeção e contestação da entrega
+  (DB-009, DB-010) publicado na testnet da Stellar em 23 de dezembro de
+  2026: um contrato, duas travas (`open_deal`, `submit_receipt`,
+  `confirm_received`, `claim_refund`, `claim_release_after_inspection`,
+  `contest_delivery`, `accept_contest`, `withdraw_contest`,
+  `propose_split`, `accept_split`), com 27 testes de contrato passando —
+  incluindo os casos da janela de inspeção e os da contestação
+  ([mudança 0024](docs/changes/0024-delivery-contest.md)). Contrato na
   testnet:
-  [`CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX`](https://stellar.expert/explorer/testnet/contract/CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX).
-  O deploy anterior (`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`,
-  [mudança 0007](docs/changes/0007-contract-and-testnet-demo.md)) segue na
-  testnet para a demo pública existente; republicar a demo pública é uma
-  etapa separada dos donos e não foi tocada nesta mudança.
+  [`CC65GP7VBSWDYK2QOWIMNTMN56EWA4CJLZBC2SBMRBFQM6TJ3GYK5HNC`](https://stellar.expert/explorer/testnet/contract/CC65GP7VBSWDYK2QOWIMNTMN56EWA4CJLZBC2SBMRBFQM6TJ3GYK5HNC).
+  Contratos anteriores `CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX`
+  (DB-009, [mudança 0023](docs/changes/0023-inspection-window.md)) e
+  `CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`
+  (DB-007, [mudança 0007](docs/changes/0007-contract-and-testnet-demo.md))
+  permanecem no histórico de artefatos na testnet. O deploy da demo
+  pública não foi tocado nesta mudança; republicá-lo é uma etapa separada
+  dos donos.
 - **Demo pública no ar** em
   [dealbond.mabesi.com.br](https://dealbond.mabesi.com.br) desde 21 de
   dezembro de 2026 (DB-008 executada,
@@ -175,10 +208,12 @@ dado pessoal on-chain, só hashes e valores.
 - **Demo** em `start-kit/`: dois assistentes simulados negociam dentro das
   regras da loja e do teto de gasto do dono; o dono aprova um acordo
   legível com prazo de entrega, janela de inspeção e garantia de 20%; os
-  três desfechos funcionam ponta a ponta (entrega confirmada liberando as
-  duas travas, silêncio na inspeção liberando pagamento mais garantia para
-  a loja, e ausência de recibo no prazo devolvendo o valor mais a garantia
-  de 20% da loja); o recibo mostra o hash do acordo e os links das
+  quatro desfechos funcionam ponta a ponta (entrega confirmada liberando
+  as duas travas, silêncio na inspeção liberando pagamento mais garantia
+  para a loja, ausência de recibo no prazo devolvendo o valor mais a
+  garantia de 20% da loja, e entrega no prazo contestada pelo comprador e
+  liquidada por divisão mútua 70/30 com hash do motivo, valores da divisão
+  e garantia devolvida); o recibo mostra o hash do acordo e os links das
   transações. A demo roda com taxas patrocinadas pelo relayer quando
   `PRIVATE_RELAYER_API_KEY` está no `start-kit/.env`, e também funciona
   sem o relayer (envio direto pelas carteiras descartáveis da demo).
@@ -194,8 +229,12 @@ dado pessoal on-chain, só hashes e valores.
   dois desfechos ponta a ponta: entrega confirmada, liberando as duas
   travas, e prazo vencido, devolvendo o valor mais a garantia de 20% da
   loja. As recusas, o decline e a revogação de chaves também foram
-  verificados com assistentes reais na testnet Stellar.
-  Veja a [API de assistentes](docs/assistant-api.md) (em inglês), o
+  verificados com assistentes reais na testnet Stellar; o roteiro local
+  com assistentes reais também roda a cena de silêncio na inspeção (Cena
+  C) e as cenas de contestação (Cenas D–F: divisão mútua, loja aceita,
+  comprador desiste; contestar, aceitar e desistir são ações do dono na
+  página, propor/aceitar divisão são ações dos assistentes pela API), em
+  33 verificações. Veja a [API de assistentes](docs/assistant-api.md) (em inglês), o
   [roteiro do teste com assistentes reais](docs/real-assistant-test.md)
   (em inglês) e as mudanças
   [0010](docs/changes/0010-assistant-communication-api.md),
@@ -204,6 +243,9 @@ dado pessoal on-chain, só hashes e valores.
   [0013](docs/changes/0013-real-assistant-test-script.md).
 - A demo usa carteiras descartáveis de testnet geradas a cada negociação;
   o login por passkey ainda não está ligado ao fluxo da demo.
+- Resolução de disputa além do acordo mútuo não está implementada: sem
+  acordo numa contestação, os fundos ficam travados; arbitragem externa
+  segue como roadmap.
 - Próximo passo: polimento, revisão do README e teste de clone limpo em
   26–28 de dezembro, depois submeter em 29 de dezembro antes das 17h
   (horário de Brasília).
