@@ -4,20 +4,39 @@
     "testnet": {
       "contracts": {
         "dealbond": {
-          "contractId": "CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D",
-          "wasmHash": "4750d05f8e3691eea18ab8229dbf259af5bc6509e4dcaf0630becaad7ebf3462",
-          "deployedAt": "2026-12-21T15:39:28.298Z",
+          "contractId": "CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX",
+          "wasmHash": "14a5c4765db5851af2076121ff045029803fddb7362eb39d8f6c96a8a6fad82a",
+          "deployedAt": "2026-12-23T17:17:29.923Z",
           "sourcePath": "./contracts/dealbond",
           "wasmPath": "./target/wasm32v1-none/release/dealbond.wasm",
           "dependencies": [],
           "resolvedDeployArgs": {},
+          "history": [
+            {
+              "contractId": "CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D",
+              "wasmHash": "4750d05f8e3691eea18ab8229dbf259af5bc6509e4dcaf0630becaad7ebf3462",
+              "deployedAt": "2026-12-21T15:39:28.298Z",
+              "supersededAt": "2026-12-23T17:17:29.923Z",
+              "reason": "force-redeploy",
+              "upgradeType": "new-contract",
+              "metadata": {
+                "gitCommit": "917f3a7aa398e7511384343d06ff435134350416",
+                "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                "caatingaVersion": "3.14.2",
+                "network": "testnet",
+                "timestamp": "2026-12-21T15:39:28.291Z",
+                "checksum": "4750d05f8e3691eea18ab8229dbf259af5bc6509e4dcaf0630becaad7ebf3462"
+              }
+            }
+          ],
+          "upgradeStrategy": "redeploy",
           "metadata": {
-            "gitCommit": "917f3a7aa398e7511384343d06ff435134350416",
+            "gitCommit": "a3253bb35747f9d4a8b8584e5eeba96b9135a123",
             "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
             "caatingaVersion": "3.14.2",
             "network": "testnet",
-            "timestamp": "2026-12-21T15:39:28.291Z",
-            "checksum": "4750d05f8e3691eea18ab8229dbf259af5bc6509e4dcaf0630becaad7ebf3462"
+            "timestamp": "2026-12-23T17:17:29.919Z",
+            "checksum": "14a5c4765db5851af2076121ff045029803fddb7362eb39d8f6c96a8a6fad82a"
           }
         }
       },

@@ -16,11 +16,18 @@ export type NegotiationOutcome = {
     guaranteeXlm: number;
     deadlineSeconds: number;
     deadlineLabel: string;
+    inspectionWindowSeconds: number;
+    inspectionWindowLabel: string;
 };
 
 /** Formats a XLM number without trailing zeros (10.00 -> 10, 9.50 -> 9.5). */
 export function xlm(value: number): string {
     return value.toFixed(2).replace(/\.?0+$/, '');
+}
+
+function formatDuration(seconds: number): string {
+    if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} minutes`;
+    return `${seconds} seconds`;
 }
 
 export function deadlineFor(scenario: Scenario): { seconds: number; label: string } {
@@ -36,6 +43,19 @@ export function deadlineFor(scenario: Scenario): { seconds: number; label: strin
     };
 }
 
+export function inspectionWindowFor(scenario: Scenario): { seconds: number; label: string } {
+    if (scenario === 'silence') {
+        return {
+            seconds: STORE_RULES.silenceInspectionWindowSeconds,
+            label: `${STORE_RULES.silenceInspectionWindowSeconds} seconds after a timely receipt (short demo window)`,
+        };
+    }
+    return {
+        seconds: STORE_RULES.inspectionWindowSeconds,
+        label: `${formatDuration(STORE_RULES.inspectionWindowSeconds)} after a timely receipt`,
+    };
+}
+
 /**
  * Deterministic simulation of the buyer and store assistants negotiating one
  * purchase. The store's rules are plain data; the buyer assistant never offers
@@ -45,6 +65,7 @@ export function negotiate(capXlm: number, scenario: Scenario): NegotiationOutcom
     const priceXlm = STORE_RULES.agreedPriceXlm;
     const guarantee = guaranteeXlm(priceXlm);
     const deadline = deadlineFor(scenario);
+    const inspection = inspectionWindowFor(scenario);
     const messages: ChatMessage[] = [];
 
     // 1. Store declares its rules as data.
@@ -69,6 +90,8 @@ export function negotiate(capXlm: number, scenario: Scenario): NegotiationOutcom
             guaranteeXlm: guarantee,
             deadlineSeconds: deadline.seconds,
             deadlineLabel: deadline.label,
+            inspectionWindowSeconds: inspection.seconds,
+            inspectionWindowLabel: inspection.label,
         };
     }
 
@@ -100,12 +123,14 @@ export function negotiate(capXlm: number, scenario: Scenario): NegotiationOutcom
             guaranteeXlm: guarantee,
             deadlineSeconds: deadline.seconds,
             deadlineLabel: deadline.label,
+            inspectionWindowSeconds: inspection.seconds,
+            inspectionWindowLabel: inspection.label,
         };
     }
 
     messages.push({
         from: 'buyer',
-        text: `Buyer assistant: "${xlm(priceXlm)} XLM is within my owner's ${xlm(capXlm)} XLM cap. Deal agreed: ${STORE_RULES.item} for ${xlm(priceXlm)} XLM, with a ${xlm(guarantee)} XLM (${STORE_RULES.guaranteePercent}%) store guarantee. I'll prepare the readable summary for my owner to approve."`,
+        text: `Buyer assistant: "${xlm(priceXlm)} XLM is within my owner's ${xlm(capXlm)} XLM cap. Deal agreed: ${STORE_RULES.item} for ${xlm(priceXlm)} XLM, with a ${xlm(guarantee)} XLM (${STORE_RULES.guaranteePercent}%) store guarantee and a ${formatDuration(inspection.seconds)} inspection window after a timely receipt. I'll prepare the readable summary for my owner to approve."`,
     });
 
     return {
@@ -118,6 +143,8 @@ export function negotiate(capXlm: number, scenario: Scenario): NegotiationOutcom
         guaranteeXlm: guarantee,
         deadlineSeconds: deadline.seconds,
         deadlineLabel: deadline.label,
+        inspectionWindowSeconds: inspection.seconds,
+        inspectionWindowLabel: inspection.label,
     };
 }
 
@@ -129,13 +156,14 @@ export type DealTerms = {
     buyer: string;
     store: string;
     deadline: number;
+    inspectionWindowSeconds: number;
     token: string;
 };
 
 export function canonicalDeal(terms: DealTerms): string {
     return JSON.stringify({
         agreement: 'DealBond',
-        version: 1,
+        version: 2,
         network: 'testnet',
         item: terms.item,
         priceStroops: terms.priceStroops,
@@ -143,6 +171,7 @@ export function canonicalDeal(terms: DealTerms): string {
         buyer: terms.buyer,
         store: terms.store,
         deadline: terms.deadline,
+        inspectionWindowSeconds: terms.inspectionWindowSeconds,
         token: terms.token,
     });
 }

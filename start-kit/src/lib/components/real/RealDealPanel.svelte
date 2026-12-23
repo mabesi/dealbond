@@ -21,15 +21,23 @@
 
     let lastTopId: string | null = null;
     const autoRefundTried = new Set<string>();
+    const autoInspectionTried = new Set<string>();
 
     const selected = $derived(
         negotiations.find((n) => n.id === selectedId) ?? negotiations[0] ?? null,
     );
 
-    const linkLabels: { key: 'open' | 'receipt' | 'release' | 'refund'; label: string }[] = [
+    const linkLabels: {
+        key: 'open' | 'receipt' | 'release' | 'inspectionRelease' | 'refund';
+        label: string;
+    }[] = [
         { key: 'open', label: 'Escrow opened (two locks)' },
         { key: 'receipt', label: "Store's signed receipt recorded" },
         { key: 'release', label: 'Buyer confirmed "received" — payment released' },
+        {
+            key: 'inspectionRelease',
+            label: 'Inspection window ended — silence released payment to the store',
+        },
         { key: 'refund', label: 'Deadline missed — refund with guarantee' },
     ];
 
@@ -37,7 +45,8 @@
         negotiating: 'Negotiating',
         awaiting_approval: 'Awaiting your approval',
         locked: 'Locked in escrow',
-        receipt_recorded: 'Receipt recorded',
+        receipt_recorded: 'Inspection window open',
+        inspection_ended: 'Inspection ended · release due',
         released: 'Delivered · released',
         refunded: 'Deadline missed · refunded',
         declined: 'Declined',
@@ -47,6 +56,7 @@
     function statusClass(status: RealNegotiationStatus): string {
         if (status === 'awaiting_approval') return 'bg-[#B3141F]/10 text-[#B3141F]';
         if (status === 'locked' || status === 'receipt_recorded') return 'bg-amber-100 text-amber-900';
+        if (status === 'inspection_ended') return 'bg-sky-100 text-sky-900';
         if (status === 'released') return 'bg-emerald-100 text-emerald-900';
         if (status === 'refunded') return 'bg-sky-100 text-sky-900';
         if (status === 'declined') return 'bg-stone-200 text-stone-700';
@@ -115,6 +125,16 @@
                 autoRefundTried.add(current.id);
                 void act(current.id, 'refund');
             }
+            if (
+                current &&
+                current.status === 'inspection_ended' &&
+                current.deal?.inspectionReleaseAvailable &&
+                !busy &&
+                !autoInspectionTried.has(current.id)
+            ) {
+                autoInspectionTried.add(current.id);
+                void act(current.id, 'inspection-release');
+            }
         } catch {
             // keep the last state; next poll retries
         }
@@ -139,7 +159,10 @@
         selectedId = view.id;
     }
 
-    async function act(id: string, action: 'approve' | 'decline' | 'confirm' | 'refund') {
+    async function act(
+        id: string,
+        action: 'approve' | 'decline' | 'confirm' | 'refund' | 'inspection-release',
+    ) {
         if (busy) return;
         error = null;
         busy = action;
@@ -205,9 +228,10 @@
         if (n.status === 'expired' && !n.deal?.tx.open) return 'Deadline passed before approval. Nothing was locked.';
         if (n.status === 'declined') return 'Owner declined — nothing was locked and no money moved.';
         if (n.status === 'locked') return 'Owner approved — escrow locked with both locks. Waiting for the store assistant to record the signed receipt.';
-        if (n.status === 'receipt_recorded') return 'Store assistant recorded the signed receipt. Waiting for the owner to confirm "received".';
-        if (n.status === 'expired' && n.deal?.tx.open) return 'Deadline passed without confirmation. The refund returns the amount plus the guarantee.';
-        if (n.status === 'released') return 'Owner confirmed "received" — payment released and guarantee returned to the store.';
+        if (n.status === 'receipt_recorded') return 'Store assistant recorded the signed receipt on time. The inspection window is open: the owner can confirm "received" inside the window; silence releases the payment to the store when it ends.';
+        if (n.status === 'inspection_ended') return 'Inspection window ended with no buyer confirmation. The payment plus the guarantee are released to the store.';
+        if (n.status === 'expired' && n.deal?.tx.open) return 'Deadline passed without a timely receipt. The refund returns the amount plus the guarantee.';
+        if (n.status === 'released') return n.deal?.buyerReceived === false ? 'Inspection window ended with buyer silence — payment released to the store and guarantee returned.' : 'Owner confirmed "received" — payment released and guarantee returned to the store.';
         if (n.status === 'refunded') return 'Deadline passed — refund claimed: amount plus guarantee returned to the buyer.';
         return null;
     }
@@ -356,6 +380,10 @@
                                     {formatClock(remaining)} left to approve
                                 </span>
                             </dd>
+                            <dt class="text-stone-500">Inspection window</dt>
+                            <dd class="text-right font-bold text-stone-900">
+                                {formatDuration(d.inspectionWindowSeconds)} after a timely receipt
+                            </dd>
                             <dt class="text-stone-500">Store guarantee (20%)</dt>
                             <dd class="text-right font-bold text-stone-900">{d.guaranteeXlm.toFixed(2)} XLM</dd>
                             <dt class="text-stone-500">Paid to</dt>
@@ -370,8 +398,9 @@
                             <p>You are approving a payment of {d.priceXlm.toFixed(2)} XLM for the {n.item}.</p>
                             <p>The money goes to the store assistant's wallet ({shortAddress(d.storeAddress)}).</p>
                             <p>The store assistant locks {d.guaranteeXlm.toFixed(2)} XLM (20%) as a guarantee in the same escrow.</p>
-                            <p>When delivery is confirmed with the store's signed receipt and your "received" confirmation, the store receives {d.priceXlm.toFixed(2)} XLM and gets its {d.guaranteeXlm.toFixed(2)} XLM guarantee back.</p>
-                            <p>If the deadline passes without confirmed delivery, you get {d.priceXlm.toFixed(2)} XLM plus the store's {d.guaranteeXlm.toFixed(2)} XLM guarantee back.</p>
+                            <p>If the store records delivery on time, you have {formatDuration(d.inspectionWindowSeconds)} to confirm; silence after that releases the payment and the guarantee to the store.</p>
+                            <p>When delivery is confirmed with the store's signed receipt and your "received" confirmation inside the window, the store receives {d.priceXlm.toFixed(2)} XLM and gets its {d.guaranteeXlm.toFixed(2)} XLM guarantee back.</p>
+                            <p>If the store does not record a receipt by the delivery deadline, you get {d.priceXlm.toFixed(2)} XLM plus the store's {d.guaranteeXlm.toFixed(2)} XLM guarantee back.</p>
                         </div>
                         <div class="mt-5 flex flex-wrap gap-3">
                             <button
@@ -429,8 +458,21 @@
                             <dt class="text-stone-500">Deadline</dt>
                             <dd class="text-right font-semibold text-stone-900">
                                 {formatDeadline(d.deadline)}
-                                {#if n.status === 'locked' || n.status === 'receipt_recorded'}
+                                {#if n.status === 'locked'}
                                     <span class="block text-xs font-semibold text-amber-800">{formatClock(remaining)} left</span>
+                                {/if}
+                            </dd>
+                            <dt class="text-stone-500">Inspection window (deal term)</dt>
+                            <dd class="text-right font-semibold text-stone-900">
+                                {formatDuration(d.inspectionWindowSeconds)} after a timely receipt
+                                {#if d.inspectionEndsAt}
+                                    <span class="block text-xs font-semibold {n.status === 'inspection_ended' ? 'text-sky-800' : 'text-amber-800'}">
+                                        {#if n.status === 'inspection_ended'}
+                                            ended {formatDeadline(d.inspectionEndsAt)}
+                                        {:else}
+                                            {formatClock(Math.max(0, d.inspectionEndsAt - now))} left
+                                        {/if}
+                                    </span>
                                 {/if}
                             </dd>
                             <dt class="text-stone-500">Deal hash (recorded on-chain)</dt>
@@ -488,13 +530,15 @@
 
                         {#if n.status === 'receipt_recorded' && d.receiptHash}
                             <div class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-                                <p class="text-sm font-bold text-emerald-950">Store delivered a signed receipt</p>
+                                <p class="text-sm font-bold text-emerald-950">Store delivered a signed receipt on time — inspection window open</p>
                                 <p class="mt-1 break-all font-mono text-[11px] text-emerald-900">Receipt hash: {d.receiptHash}</p>
                                 {#if d.receiptSignature}
                                     <p class="mt-1 break-all font-mono text-[11px] text-emerald-900">Store signature: {d.receiptSignature.slice(0, 64)}…</p>
                                 {/if}
                                 <p class="mt-2 text-sm text-emerald-900">
-                                    Your turn: confirm you received the item. The store's receipt and your confirmation together unlock both sides.
+                                    Your turn: confirm you received the item inside the inspection window
+                                    (even after the original deadline). Silence until the window ends
+                                    releases the payment and guarantee to the store.
                                 </p>
                                 <button
                                     type="button"
@@ -507,9 +551,30 @@
                             </div>
                         {/if}
 
+                        {#if n.status === 'inspection_ended'}
+                            <div class="mt-4 rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sm text-sky-950">
+                                <p class="font-bold">Inspection window ended with no buyer confirmation</p>
+                                <p class="mt-1">
+                                    {busy === 'inspection-release'
+                                        ? 'Releasing the payment and guarantee to the store…'
+                                        : `Silence releases ${d.priceXlm.toFixed(2)} XLM plus the ${d.guaranteeXlm.toFixed(2)} XLM guarantee to the store.`}
+                                </p>
+                                {#if busy !== 'inspection-release'}
+                                    <button
+                                        type="button"
+                                        onclick={() => act(n.id, 'inspection-release')}
+                                        disabled={busy !== null}
+                                        class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                    >
+                                        Release payment to the store
+                                    </button>
+                                {/if}
+                            </div>
+                        {/if}
+
                         {#if n.status === 'expired' && d.refundAvailable}
                             <div class="mt-4 rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sm text-sky-950">
-                                <p class="font-bold">Deadline passed without confirmed delivery</p>
+                                <p class="font-bold">Deadline passed without a timely receipt</p>
                                 <p class="mt-1">
                                     {busy === 'refund'
                                         ? 'Claiming the refund with the guarantee…'
@@ -553,12 +618,19 @@
                             <h2 class="mt-3 flex items-center gap-2 text-xl font-bold text-stone-900">
                                 {#if n.status === 'released'}
                                     <PackageCheck size={22} class="text-emerald-700" />
-                                    Delivered and paid
+                                    {d.buyerReceived ? 'Delivered and paid' : 'Inspection window ended — store paid'}
                                 {:else}
                                     <Clock size={22} class="text-sky-700" />
                                     Deadline missed — refunded with guarantee
                                 {/if}
                             </h2>
+                            {#if n.status === 'released' && !d.buyerReceived}
+                                <p class="mt-1 text-sm text-stone-600">
+                                    The store delivered on time and the buyer stayed silent; the
+                                    inspection window ended and the payment plus the guarantee were
+                                    released to the store.
+                                </p>
+                            {/if}
                             <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                                 <dt class="text-stone-500">What you bought</dt>
                                 <dd class="text-right font-semibold text-stone-900">

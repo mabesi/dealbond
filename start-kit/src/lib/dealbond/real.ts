@@ -7,6 +7,7 @@ export type RealNegotiationStatus =
     | 'awaiting_approval'
     | 'locked'
     | 'receipt_recorded'
+    | 'inspection_ended'
     | 'released'
     | 'refunded'
     | 'declined'
@@ -17,6 +18,8 @@ export type RealStoreRules = {
     floorPriceXlm: number;
     deliveryDeadlineSeconds: number;
     guaranteePercent: 20;
+    /** Inspection window agreed as a deal term; starts on a timely receipt. */
+    inspectionWindowSeconds: number;
 };
 
 export type RealProposal = {
@@ -39,6 +42,7 @@ export type RealConversationEventKind =
     | 'owner_declined'
     | 'receipt'
     | 'owner_confirmed'
+    | 'inspection_release'
     | 'refund';
 
 /**
@@ -68,6 +72,10 @@ export type RealDealView = {
     dealHash: string;
     buyerAddress: string;
     storeAddress: string;
+    inspectionWindowSeconds: number;
+    receiptAt: number | null;
+    inspectionEndsAt: number | null;
+    buyerReceived: boolean;
     receiptHash: string | null;
     receiptSignature: string | null;
     receiptText: string | null;
@@ -75,12 +83,14 @@ export type RealDealView = {
         open?: string;
         receipt?: string;
         release?: string;
+        inspectionRelease?: string;
         refund?: string;
     };
     links: {
         open?: string;
         receipt?: string;
         release?: string;
+        inspectionRelease?: string;
         refund?: string;
     };
     txMode: 'sponsored' | 'direct' | 'mixed' | null;
@@ -91,6 +101,7 @@ export type RealDealView = {
     } | null;
     declinedAt: number | null;
     refundAvailable: boolean;
+    inspectionReleaseAvailable: boolean;
 };
 
 export type RealNegotiationView = {

@@ -61,8 +61,10 @@ A simulated scene is also available for visitors without an assistant.
 DealBond lets two AI assistants negotiate a purchase inside the store's
 rules, turns the agreed deal into a readable summary for the owner to
 approve, and holds the payment in a Soroban escrow on Stellar testnet.
-The money only moves when delivery is proven — or comes back, with the
-store's guarantee, when the deadline passes without delivery.
+A timely receipt starts the inspection window agreed in the deal: the
+buyer can confirm inside it, or silence until it ends releases the payment
+to the store. If no receipt is recorded by the delivery deadline, the
+buyer gets the amount back plus the store's 20% guarantee.
 
 Built for **Stellar Hacks: Full Orbit** (submission by December 29, 2026).
 Testnet only: no real funds, no real keys.
@@ -88,12 +90,43 @@ One Soroban contract, two locks:
 3. **Lock.** The buyer locks the deal amount in escrow (**DealEscrow**).
    The store locks a guarantee of 20% of the deal amount in the same
    contract (**ResponseBond**).
-4. **Deliver and release.** Delivery is proven by a signed receipt from
-   the store, with its hash recorded, plus the buyer's "received"
-   confirmation. Both together release the escrow and return the
-   guarantee.
-5. **Or refund with guarantee.** If the deadline passes without delivery,
-   the buyer gets the amount back plus the store's 20% guarantee.
+4. **Deliver on time → inspection window.** A signed receipt from the
+   store, recorded before the original deadline, stores `receipt_at` and
+   starts the inspection window agreed at opening (a term of the deal,
+   shown in the owner's summary, capped at 7 days). Inside the window the
+   buyer's "received" confirmation releases the escrow and returns the
+   guarantee to the store. If the buyer stays silent until the window
+   ends, anyone can call the inspection release and the payment plus the
+   guarantee go to the store exactly once.
+5. **No timely receipt → refund with guarantee.** Recording a receipt
+   after the original deadline starts no window and blocks nothing. If no
+   timely receipt exists when the deadline passes, anyone can trigger the
+   refund: the buyer gets the amount back plus the store's 20% guarantee.
+
+### Deal state machine
+
+Contract states (source of truth):
+
+- `Open` — two locks held. A receipt recorded at or before the deadline
+  sets `receipt_at` and opens the inspection window (`receipt_at +
+  inspection_window_seconds`). A late receipt records its hash only; it
+  never starts a window.
+- `Released` — terminal: either the buyer confirmed inside the window
+  (`buyer_received = true`), or the window ended in silence and
+  `claim_release_after_inspection` paid the store (`buyer_received =
+  false`). Every later release/confirm/refund call is refused.
+- `Refunded` — terminal: no timely receipt existed after the deadline and
+  `claim_refund` returned the amount plus the guarantee to the buyer.
+  Every later call is refused.
+
+Derived states shown by the API and demo: `negotiating` →
+`awaiting_approval` → `locked` → `receipt_recorded` (inspection window
+open) → `inspection_ended` (silence release due) → `released`, or
+`locked` → `expired` (deadline passed with no timely receipt) →
+`refunded`; `declined` ends an unopened deal with nothing locked. While
+the inspection window is open, `claim_refund` is refused; after a timely
+receipt it is refused permanently (the silence outcome belongs to the
+store). Dispute and arbitration are declared roadmap, not implemented.
 
 Safety rules by design: the assistant never holds the owner's key;
 payment requires explicit approval with amount and destination shown in
@@ -111,12 +144,18 @@ on-chain, only hashes and amounts.
   records the scope and the decisions closed on December 21, 2026.
 - NearX Start Kit installed under `start-kit/` on December 21, 2026
   ([change 0006](docs/changes/0006-start-kit-installed-and-tests-green.md)).
-- **DealBond contract** deployed to Stellar testnet on December 21,
-  2026: one contract, two locks (`open_deal`, `submit_receipt`,
-  `confirm_received`, `claim_refund`), with 12 contract tests passing
-  ([change 0007](docs/changes/0007-contract-and-testnet-demo.md)).
-  Testnet contract:
-  [`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`](https://stellar.expert/explorer/testnet/contract/CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D).
+- **DealBond contract** with the inspection window (DB-009) deployed to
+  Stellar testnet on December 23, 2026: one contract, two locks
+  (`open_deal`, `submit_receipt`, `confirm_received`, `claim_refund`,
+  `claim_release_after_inspection`), with 17 contract tests passing —
+  including the 8 inspection-window cases
+  ([change 0023](docs/changes/0023-inspection-window.md)). Testnet
+  contract:
+  [`CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX`](https://stellar.expert/explorer/testnet/contract/CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX).
+  The previous deployment (`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`,
+  [change 0007](docs/changes/0007-contract-and-testnet-demo.md)) remains
+  on testnet for the existing public demo; republishing the public demo
+  is a separate owner step and was not touched by this change.
 - **Public demo live** at
   [dealbond.mabesi.com.br](https://dealbond.mabesi.com.br) since
   December 21, 2026 (DB-008 executed,
@@ -128,10 +167,11 @@ on-chain, only hashes and amounts.
   the disposable demo wallets submit directly to Stellar testnet.
 - **Demo** on `start-kit/`: two simulated assistants negotiate inside the
   store's rules and the owner's spending cap; the owner approves a
-  readable agreement; both outcomes work end to end (confirmed delivery
-  releasing both locks, and missed deadline refunding the amount plus
-  the store's 20% guarantee); the receipt shows the deal hash and
-  transaction links. The demo runs with relayer-sponsored fees when
+  readable agreement with delivery deadline, inspection window and 20%
+  guarantee; three outcomes work end to end (confirmed delivery releasing
+  both locks, inspection silence releasing the payment plus guarantee to
+  the store, and no timely receipt refunding the amount plus the store's
+  20% guarantee); the receipt shows the deal hash and transaction links. The demo runs with relayer-sponsored fees when
   `PRIVATE_RELAYER_API_KEY` is set in `start-kit/.env`, and also works
   without the relayer (direct submission from the disposable demo
   wallets).
@@ -172,8 +212,10 @@ pnpm dev                 # open http://localhost:5173
 ```
 
 With the server running, the real-assistant test script drives the owner
-page in a browser and two assistants through the API (both scenes,
-refusals, decline, key revocation):
+page in a browser and two assistants through the API (three scenes:
+confirmed delivery, deadline missed with guarantee, and delivered on time
+with buyer silence and inspection release; plus refusals, decline and key
+revocation):
 
 ```bash
 cd start-kit

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
-import { guaranteeXlm } from '#lib/dealbond/rules.js';
+import { STORE_RULES, guaranteeXlm } from '#lib/dealbond/rules.js';
 import {
     type RealAssistantSummary,
     type RealConversationEvent,
@@ -46,6 +46,10 @@ type RealDeal = {
     deadlineSeconds: number;
     deadline: number;
     dealHash: string;
+    inspectionWindowSeconds: number;
+    receiptAt: number | null;
+    inspectionEndsAt: number | null;
+    buyerReceived: boolean;
     receiptHash: string | null;
     receiptSignature: string | null;
     receiptText: string | null;
@@ -53,6 +57,7 @@ type RealDeal = {
         open?: string;
         receipt?: string;
         release?: string;
+        inspectionRelease?: string;
         refund?: string;
     };
     modes: SubmissionMode[];
@@ -186,8 +191,16 @@ export function effectiveStatus(n: RealNegotiation, nowSec = Math.floor(Date.now
     if (n.phase === 'awaiting_approval') {
         return nowSec >= n.deal.deadline ? 'expired' : 'awaiting_approval';
     }
-    if (n.phase === 'locked' || n.phase === 'receipt_recorded') {
-        return nowSec > n.deal.deadline ? 'expired' : n.phase;
+    if (n.phase === 'locked') {
+        return nowSec > n.deal.deadline ? 'expired' : 'locked';
+    }
+    if (n.phase === 'receipt_recorded') {
+        // A timely receipt opens the inspection window; the original deadline
+        // no longer turns it into a refund.
+        if (n.deal.receiptAt === null || n.deal.inspectionEndsAt === null) {
+            return 'expired';
+        }
+        return nowSec <= n.deal.inspectionEndsAt ? 'receipt_recorded' : 'inspection_ended';
     }
     return n.phase;
 }
@@ -200,7 +213,7 @@ function modeOf(modes: SubmissionMode[]): 'sponsored' | 'direct' | 'mixed' | nul
 
 function linksOf(tx: RealDeal['tx']): RealDealView['links'] {
     const links: RealDealView['links'] = {};
-    for (const key of ['open', 'receipt', 'release', 'refund'] as const) {
+    for (const key of ['open', 'receipt', 'release', 'inspectionRelease', 'refund'] as const) {
         if (tx[key]) links[key] = `${EXPLORER_URL}/${tx[key]}`;
     }
     return links;
@@ -221,6 +234,10 @@ export function toRealView(n: RealNegotiation): RealNegotiationView {
             dealHash: d.dealHash,
             buyerAddress: n.buyer.publicKey(),
             storeAddress: n.store.publicKey(),
+            inspectionWindowSeconds: d.inspectionWindowSeconds,
+            receiptAt: d.receiptAt,
+            inspectionEndsAt: d.inspectionEndsAt,
+            buyerReceived: d.buyerReceived,
             receiptHash: d.receiptHash,
             receiptSignature: d.receiptSignature,
             receiptText: d.receiptText,
@@ -229,9 +246,8 @@ export function toRealView(n: RealNegotiation): RealNegotiationView {
             txMode: modeOf(d.modes),
             balances: d.balances,
             declinedAt: d.declinedAt,
-            refundAvailable:
-                status === 'expired' &&
-                (n.phase === 'locked' || n.phase === 'receipt_recorded'),
+            refundAvailable: status === 'expired' && n.phase === 'locked',
+            inspectionReleaseAvailable: status === 'inspection_ended',
         };
     }
     return {
@@ -380,6 +396,22 @@ export function joinNegotiation(
             422,
         );
     }
+    const windowRaw = raw.inspectionWindowSeconds;
+    const inspectionWindowSeconds =
+        windowRaw === undefined ? STORE_RULES.inspectionWindowSeconds : windowRaw;
+    if (
+        typeof inspectionWindowSeconds !== 'number' ||
+        !Number.isFinite(inspectionWindowSeconds) ||
+        !Number.isInteger(inspectionWindowSeconds) ||
+        inspectionWindowSeconds < 1 ||
+        inspectionWindowSeconds > STORE_RULES.maxInspectionWindowSeconds
+    ) {
+        throw new AssistantError(
+            'INVALID_STORE_RULES',
+            `rules.inspectionWindowSeconds must be a whole number between 1 and ${STORE_RULES.maxInspectionWindowSeconds} seconds (7 days).`,
+            422,
+        );
+    }
     n.storeAssistantId = assistant.id;
     n.storeName = assistant.name;
     n.rules = {
@@ -387,11 +419,12 @@ export function joinNegotiation(
         floorPriceXlm,
         deliveryDeadlineSeconds: deadlineRaw,
         guaranteePercent: 20,
+        inspectionWindowSeconds,
     };
     addConversationEvent(n, 'store_joined', 'store', assistant.name, {
         priceXlm: listPriceXlm,
         deadlineSeconds: deadlineRaw,
-        message: `Joined with store rules: list ${listPriceXlm} XLM, lowest ${floorPriceXlm} XLM, maximum delivery deadline ${deadlineRaw} seconds, 20% guarantee.`,
+        message: `Joined with store rules: list ${listPriceXlm} XLM, lowest ${floorPriceXlm} XLM, maximum delivery deadline ${deadlineRaw} seconds, ${inspectionWindowSeconds}-second inspection window, 20% guarantee.`,
     });
     save(n);
     return toRealView(n);
@@ -505,6 +538,7 @@ export function acceptProposal(
     const guarantee = guaranteeXlm(proposal.priceXlm);
     const priceStroops = xlmToStroops(proposal.priceXlm);
     const guaranteeStroops = xlmToStroops(guarantee);
+    const inspectionWindowSeconds = n.rules.inspectionWindowSeconds;
     const dealHash = sha256Hex(
         canonicalDeal({
             item: n.item,
@@ -513,6 +547,7 @@ export function acceptProposal(
             buyer: n.buyer.publicKey(),
             store: n.store.publicKey(),
             deadline,
+            inspectionWindowSeconds,
             token: NATIVE_TOKEN_CONTRACT,
         }),
     );
@@ -526,6 +561,10 @@ export function acceptProposal(
         deadlineSeconds: proposal.deadlineSeconds,
         deadline,
         dealHash,
+        inspectionWindowSeconds,
+        receiptAt: null,
+        inspectionEndsAt: null,
+        buyerReceived: false,
         receiptHash: null,
         receiptSignature: null,
         receiptText: null,
@@ -596,10 +635,20 @@ async function submitReceiptAndUpdate(
     deal.tx.receipt = result.hash;
     deal.modes.push(result.mode);
     n.phase = 'receipt_recorded';
-    addConversationEvent(n, 'receipt', 'store', n.storeName, {
-        priceXlm: deal.priceXlm,
-        message: 'Recorded the signed delivery receipt on Stellar testnet.',
-    });
+    const receiptAt = Math.floor(Date.now() / 1000);
+    if (receiptAt <= deal.deadline) {
+        deal.receiptAt = receiptAt;
+        deal.inspectionEndsAt = receiptAt + deal.inspectionWindowSeconds;
+        addConversationEvent(n, 'receipt', 'store', n.storeName, {
+            priceXlm: deal.priceXlm,
+            message: `Recorded the signed delivery receipt on time. The ${deal.inspectionWindowSeconds}-second inspection window started.`,
+        });
+    } else {
+        addConversationEvent(n, 'receipt', 'store', n.storeName, {
+            priceXlm: deal.priceXlm,
+            message: 'Recorded the signed delivery receipt after the deadline; no inspection window started.',
+        });
+    }
     save(n);
     return toRealView(n);
 }
@@ -725,6 +774,7 @@ export async function ownerApprove(
             addressScVal(NATIVE_TOKEN_CONTRACT),
             i128(priceStroops),
             u64(deal.deadline),
+            u64(deal.inspectionWindowSeconds),
             scBytes(deal.dealHash),
         ],
         source: n.buyer,
@@ -740,7 +790,7 @@ export async function ownerApprove(
     n.phase = 'locked';
     addConversationEvent(n, 'owner_approved', 'owner', null, {
         priceXlm: deal.priceXlm,
-        message: `Owner approved the agreement and locked ${deal.priceXlm} XLM plus the ${deal.guaranteeXlm} XLM store guarantee in escrow.`,
+        message: `Owner approved the agreement and locked ${deal.priceXlm} XLM plus the ${deal.guaranteeXlm} XLM store guarantee in escrow, with a ${deal.inspectionWindowSeconds}-second inspection window.`,
     });
     await refreshBalances(n, deal);
     save(n);
@@ -772,10 +822,18 @@ export async function ownerConfirm(negotiationId: string): Promise<RealNegotiati
         );
     }
     const deal = n.deal;
-    if (Math.floor(Date.now() / 1000) > deal.deadline) {
+    const now = Math.floor(Date.now() / 1000);
+    if (deal.receiptAt === null || deal.inspectionEndsAt === null) {
         throw new AssistantError(
             'DEADLINE_PASSED',
-            'The delivery deadline has already passed, so this deal can no longer be confirmed. Claim the refund instead.',
+            'No timely receipt started an inspection window, so this deal can no longer be confirmed. Claim the refund instead.',
+            409,
+        );
+    }
+    if (now > deal.inspectionEndsAt) {
+        throw new AssistantError(
+            'INSPECTION_WINDOW_ENDED',
+            'The inspection window has ended, so the buyer can no longer confirm. The payment is released to the store instead.',
             409,
         );
     }
@@ -785,11 +843,12 @@ export async function ownerConfirm(negotiationId: string): Promise<RealNegotiati
         source: n.buyer,
     });
     n.phase = 'released';
+    deal.buyerReceived = true;
     deal.tx.release = result.hash;
     deal.modes.push(result.mode);
     addConversationEvent(n, 'owner_confirmed', 'owner', null, {
         priceXlm: deal.priceXlm,
-        message: 'Owner confirmed "received" and released the payment; the guarantee returned to the store.',
+        message: 'Owner confirmed "received" inside the inspection window and released the payment; the guarantee returned to the store.',
     });
     await refreshBalances(n, deal);
     save(n);
@@ -801,7 +860,14 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
     if (!n.deal) {
         throw new AssistantError('NO_DEAL', 'There is no open deal yet.', 409);
     }
-    if (n.phase !== 'locked' && n.phase !== 'receipt_recorded') {
+    if (n.phase === 'receipt_recorded') {
+        throw new AssistantError(
+            'REFUND_BLOCKED_BY_RECEIPT',
+            'The store recorded a receipt on time, so the buyer refund is no longer available. Silence releases the payment to the store when the inspection window ends.',
+            409,
+        );
+    }
+    if (n.phase !== 'locked') {
         throw new AssistantError('INVALID_STATE', 'This deal is already closed, so there is nothing to refund.', 409);
     }
     const deal = n.deal;
@@ -841,6 +907,56 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
     return toRealView(n);
 }
 
+export async function ownerInspectionRelease(negotiationId: string): Promise<RealNegotiationView> {
+    const n = requireNegotiation(negotiationId);
+    if (!n.deal) {
+        throw new AssistantError('NO_DEAL', 'There is no open deal yet.', 409);
+    }
+    const deal = n.deal;
+    if (n.phase !== 'receipt_recorded') {
+        throw new AssistantError('INVALID_STATE', 'There is no inspection window waiting to end for this deal.', 409);
+    }
+    if (deal.receiptAt === null || deal.inspectionEndsAt === null) {
+        throw new AssistantError('INSPECTION_RELEASE_UNAVAILABLE', 'No timely receipt started an inspection window.', 409);
+    }
+    const inspectionEndsAt = deal.inspectionEndsAt;
+    const now = Math.floor(Date.now() / 1000);
+    if (now <= inspectionEndsAt + 1) {
+        await new Promise((resolve) => setTimeout(resolve, (inspectionEndsAt + 2 - now) * 1000));
+    }
+    let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+            result = await invokeContract({
+                method: 'claim_release_after_inspection',
+                args: [u64(deal.contractDealId!)],
+                source: n.buyer,
+            });
+            break;
+        } catch (err) {
+            if (err instanceof ContractCallError && err.contractCode === 11 && attempt < 7) {
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                continue;
+            }
+            throw err;
+        }
+    }
+    if (!result) {
+        throw new AssistantError('SUBMIT_FAILED', 'The inspection release could not be claimed right now. Please try again.', 502);
+    }
+    n.phase = 'released';
+    deal.buyerReceived = false;
+    deal.tx.inspectionRelease = result.hash;
+    deal.modes.push(result.mode);
+    addConversationEvent(n, 'inspection_release', 'system', null, {
+        priceXlm: deal.priceXlm,
+        message: `Inspection window ended with no buyer confirmation: ${deal.priceXlm} XLM plus the ${deal.guaranteeXlm} XLM guarantee were released to the store.`,
+    });
+    await refreshBalances(n, deal);
+    save(n);
+    return toRealView(n);
+}
+
 export function buyerAssistantRefund(
     assistant: { id: string; role: string },
     negotiationId: string,
@@ -850,6 +966,19 @@ export function buyerAssistantRefund(
         throw new AssistantError('WRONG_ROLE', 'Only the buyer assistant in this negotiation can claim the refund.', 403);
     }
     return ownerRefund(negotiationId);
+}
+
+export function assistantInspectionRelease(
+    assistant: { id: string; role: string },
+    negotiationId: string,
+): Promise<RealNegotiationView> {
+    const n = requireNegotiation(negotiationId);
+    const isBuyer = assistant.role === 'buyer' && n.buyerAssistantId === assistant.id;
+    const isStore = assistant.role === 'store' && n.storeAssistantId === assistant.id;
+    if (!isBuyer && !isStore) {
+        throw new AssistantError('NOT_PARTICIPANT', 'This assistant is not part of this negotiation.', 403);
+    }
+    return ownerInspectionRelease(negotiationId);
 }
 
 export { type RealAssistantSummary };
@@ -872,10 +1001,14 @@ export function pruneNegotiations(nowMs = Date.now()): number {
         if (n.deal && n.phase === 'awaiting_approval' && nowSec > n.deal.deadline + 15 * 60) {
             stale = true;
         }
+        if (n.deal && n.phase === 'locked' && nowSec > n.deal.deadline + 15 * 60) {
+            stale = true;
+        }
         if (
             n.deal &&
-            (n.phase === 'locked' || n.phase === 'receipt_recorded') &&
-            nowSec > n.deal.deadline + 15 * 60
+            n.phase === 'receipt_recorded' &&
+            n.deal.inspectionEndsAt !== null &&
+            nowSec > n.deal.inspectionEndsAt + 15 * 60
         ) {
             stale = true;
         }

@@ -9,7 +9,13 @@ import {
     type Scenario,
 } from '#lib/dealbond/rules.js';
 import { formatXlm, getContractId, NATIVE_TOKEN_CONTRACT, xlmToStroops } from './config.js';
-import { canonicalDeal, deadlineFor, negotiate, type NegotiationOutcome } from './negotiation.js';
+import {
+    canonicalDeal,
+    deadlineFor,
+    inspectionWindowFor,
+    negotiate,
+    type NegotiationOutcome,
+} from './negotiation.js';
 import {
     ContractCallError,
     fundDisposableAccount,
@@ -27,6 +33,10 @@ export type SessionDeal = {
     deadline: number;
     dealHash: string;
     status: 'open' | 'released' | 'refunded';
+    inspectionWindowSeconds: number;
+    receiptAt: number | null;
+    inspectionEndsAt: number | null;
+    buyerReceived: boolean;
     receiptHash: string | null;
     receiptSignature: string | null;
     receiptText: string | null;
@@ -35,6 +45,7 @@ export type SessionDeal = {
         open?: string;
         receipt?: string;
         release?: string;
+        inspectionRelease?: string;
         refund?: string;
     };
     modes: SubmissionMode[];
@@ -90,10 +101,15 @@ export function validateCap(capXlm: unknown): number {
 }
 
 export function validateScenario(scenario: unknown): Scenario {
-    if (scenario !== 'delivered' && scenario !== 'missed') {
+    if (scenario !== 'delivered' && scenario !== 'missed' && scenario !== 'silence') {
         throw new ContractCallError('INVALID_SCENARIO');
     }
     return scenario;
+}
+
+function inspectionWindowPhrase(seconds: number): string {
+    if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} minutes`;
+    return `${seconds} seconds`;
 }
 
 export type StartNegotiationResult = {
@@ -106,6 +122,8 @@ export type StartNegotiationResult = {
             destinationLabel: string;
             destinationAddress: string;
             deadlineLabel: string;
+            inspectionWindowSeconds: number;
+            inspectionWindowLabel: string;
             plainLines: string[];
         } | null;
     };
@@ -139,13 +157,16 @@ export function startNegotiation(capRaw: unknown, scenarioRaw: unknown): StartNe
               destinationLabel: "the store assistant's wallet",
               destinationAddress: storeAddress,
               deadlineLabel: outcome.deadlineLabel,
+              inspectionWindowSeconds: outcome.inspectionWindowSeconds,
+              inspectionWindowLabel: outcome.inspectionWindowLabel,
               plainLines: [
                   `You are approving a payment of ${price} XLM for the ${STORE_RULES.item}.`,
                   `The money goes to the store assistant's wallet (${storeAddress.slice(0, 6)}…${storeAddress.slice(-4)}).`,
                   `The store assistant locks ${guarantee} XLM (${STORE_RULES.guaranteePercent}%) as a guarantee in the same escrow.`,
                   `Delivery deadline: ${outcome.deadlineLabel}.`,
-                  `When delivery is confirmed with the store's signed receipt and your "received" confirmation, the store receives ${price} XLM and gets its ${guarantee} XLM guarantee back.`,
-                  `If the deadline passes without confirmed delivery, you get ${price} XLM plus the store's ${guarantee} XLM guarantee back.`,
+                  `Inspection window: ${outcome.inspectionWindowLabel}. If the store records delivery on time, you have ${inspectionWindowPhrase(outcome.inspectionWindowSeconds)} to confirm; silence after that releases the payment and the guarantee to the store.`,
+                  `When delivery is confirmed with the store's signed receipt and your "received" confirmation inside the window, the store receives ${price} XLM and gets its ${guarantee} XLM guarantee back.`,
+                  `If the store does not record a receipt by the delivery deadline, you get ${price} XLM plus the store's ${guarantee} XLM guarantee back.`,
               ],
           }
         : null;
@@ -164,6 +185,8 @@ export function startNegotiation(capRaw: unknown, scenarioRaw: unknown): StartNe
                 guaranteeXlm: outcome.guaranteeXlm,
                 deadlineSeconds: outcome.deadlineSeconds,
                 deadlineLabel: outcome.deadlineLabel,
+                inspectionWindowSeconds: outcome.inspectionWindowSeconds,
+                inspectionWindowLabel: outcome.inspectionWindowLabel,
             },
             addresses: { buyer: buyerAddress, store: storeAddress },
             approval,
@@ -235,6 +258,7 @@ export async function approveDeal(
 
     const deadlineInfo = deadlineFor(negotiation.scenario);
     const deadline = Math.floor(Date.now() / 1000) + deadlineInfo.seconds;
+    const inspectionWindowSeconds = inspectionWindowFor(negotiation.scenario).seconds;
     const priceStroops = xlmToStroops(outcome.priceXlm);
     const guaranteeStroops = xlmToStroops(outcome.guaranteeXlm);
     const buyerAddress = session.buyer.publicKey();
@@ -247,6 +271,7 @@ export async function approveDeal(
         buyer: buyerAddress,
         store: storeAddress,
         deadline,
+        inspectionWindowSeconds,
         token: NATIVE_TOKEN_CONTRACT,
     });
     const dealHash = sha256Hex(canonical);
@@ -259,6 +284,7 @@ export async function approveDeal(
             addressScVal(NATIVE_TOKEN_CONTRACT),
             i128(priceStroops),
             u64(deadline),
+            u64(inspectionWindowSeconds),
             scBytes(dealHash),
         ],
         source: session.buyer,
@@ -279,6 +305,10 @@ export async function approveDeal(
         deadline,
         dealHash,
         status: 'open',
+        inspectionWindowSeconds,
+        receiptAt: null,
+        inspectionEndsAt: null,
+        buyerReceived: false,
         receiptHash: null,
         receiptSignature: null,
         receiptText: null,
@@ -294,7 +324,7 @@ export async function deliverReceipt(session: DemoSession): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');
     if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
-    if (deal.scenario !== 'delivered') throw new ContractCallError('DELIVERY_NOT_SIMULATED');
+    if (deal.scenario === 'missed') throw new ContractCallError('DELIVERY_NOT_SIMULATED');
     if (deal.receiptSubmitted) throw new ContractCallError('RECEIPT_ALREADY_SUBMITTED');
 
     const receipt = {
@@ -325,6 +355,11 @@ export async function deliverReceipt(session: DemoSession): Promise<DealView> {
     deal.receiptSignature = signature;
     deal.receiptText = receiptText;
     deal.receiptSubmitted = true;
+    const receiptAt = Math.floor(Date.now() / 1000);
+    if (receiptAt <= deal.deadline) {
+        deal.receiptAt = receiptAt;
+        deal.inspectionEndsAt = receiptAt + deal.inspectionWindowSeconds;
+    }
     deal.tx.receipt = result.hash;
     deal.modes.push(result.mode);
     return buildDealView(session);
@@ -343,7 +378,51 @@ export async function confirmReceived(session: DemoSession): Promise<DealView> {
     });
 
     deal.status = 'released';
+    deal.buyerReceived = true;
     deal.tx.release = result.hash;
+    deal.modes.push(result.mode);
+    return buildDealView(session);
+}
+
+export async function claimInspectionRelease(session: DemoSession): Promise<DealView> {
+    const deal = session.deal;
+    if (!deal) throw new ContractCallError('NO_DEAL');
+    if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
+    if (!deal.receiptSubmitted || deal.inspectionEndsAt === null) {
+        throw new ContractCallError('INSPECTION_NOT_STARTED');
+    }
+    const inspectionEndsAt = deal.inspectionEndsAt;
+
+    // Wait for the inspection window to end; ledger time can trail wall-clock
+    // time by a few seconds, so retry while the contract still says the
+    // window is open.
+    const now = Math.floor(Date.now() / 1000);
+    if (now <= inspectionEndsAt + 1) {
+        await new Promise((resolve) => setTimeout(resolve, (inspectionEndsAt + 2 - now) * 1000));
+    }
+
+    let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+            result = await invokeContract({
+                method: 'claim_release_after_inspection',
+                args: [u64(deal.id)],
+                source: session.buyer,
+            });
+            break;
+        } catch (err) {
+            if (err instanceof ContractCallError && err.contractCode === 11 && attempt < 7) {
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                continue;
+            }
+            throw err;
+        }
+    }
+    if (!result) throw new ContractCallError('SUBMIT_FAILED');
+
+    deal.status = 'released';
+    deal.buyerReceived = false;
+    deal.tx.inspectionRelease = result.hash;
     deal.modes.push(result.mode);
     return buildDealView(session);
 }
@@ -424,6 +503,10 @@ export async function buildDealView(session: DemoSession): Promise<DealView> {
         buyerAddress: session.buyer.publicKey(),
         storeAddress: session.store.publicKey(),
         contractId,
+        inspectionWindowSeconds: deal.inspectionWindowSeconds,
+        receiptAt: deal.receiptAt,
+        inspectionEndsAt: deal.inspectionEndsAt,
+        buyerReceived: deal.buyerReceived,
         receiptHash: deal.receiptHash,
         receiptSignature: deal.receiptSignature,
         receiptText: deal.receiptText,

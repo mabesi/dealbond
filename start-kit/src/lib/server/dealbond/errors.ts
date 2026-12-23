@@ -10,11 +10,16 @@ const CONTRACT_ERRORS: Record<number, string> = {
     7: "The store hasn't delivered a signed receipt yet.",
     8: 'The store has already submitted a receipt for this deal.',
     9: "The store's receipt is not valid. Please try again.",
+    10: 'The inspection window term is not valid. Please start a new negotiation.',
+    11: 'The inspection window is still open. Wait for the countdown to finish.',
+    12: 'The inspection window has ended, so the buyer can no longer confirm. The payment is released to the store instead.',
+    13: 'The store delivered on time, so the buyer refund is no longer available. Silence releases the payment to the store when the inspection window ends.',
+    14: 'No on-time delivery was recorded, so the inspection release is not available. Claim the refund instead.',
 };
 
 const FLOW_ERRORS: Record<string, string> = {
     INVALID_CAP: 'Enter a spending cap between 0.01 and 10,000 XLM.',
-    INVALID_SCENARIO: 'Choose one of the two demo outcomes.',
+    INVALID_SCENARIO: 'Choose one of the three demo outcomes.',
     NO_NEGOTIATION: 'Start the negotiation first, then approve the deal.',
     OWNER_APPROVAL_REQUIRED:
         'The owner has to approve the readable agreement before anything is locked. Nothing was paid.',
@@ -29,6 +34,7 @@ const FLOW_ERRORS: Record<string, string> = {
         'In the missed-deadline scene the store does not deliver. Use the refund when the countdown ends.',
     RECEIPT_ALREADY_SUBMITTED: 'The store has already submitted the receipt.',
     RECEIPT_MISSING: "The store hasn't delivered a signed receipt yet.",
+    INSPECTION_NOT_STARTED: 'A timely delivery receipt is needed to start the inspection window.',
     SESSION_EXPIRED: 'This demo session has expired. Start a new negotiation.',
     FRIENDBOT_BUSY:
         'The test network faucet is busy right now, so the demo wallets could not be funded. Please try again in a moment.',

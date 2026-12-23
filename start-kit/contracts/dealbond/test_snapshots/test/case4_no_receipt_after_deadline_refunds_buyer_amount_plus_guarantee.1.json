@@ -95,6 +95,9 @@
                   "u64": "1003600"
                 },
                 {
+                  "u64": "600"
+                },
+                {
                   "bytes": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 }
               ]
@@ -148,6 +151,9 @@
                   "u64": "1003600"
                 },
                 {
+                  "u64": "600"
+                },
+                {
                   "bytes": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 }
               ]
@@ -178,28 +184,10 @@
         }
       ]
     ],
-    [
-      [
-        "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM",
-        {
-          "function": {
-            "contract_fn": {
-              "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
-              "function_name": "submit_receipt",
-              "args": [
-                {
-                  "u64": "1"
-                },
-                {
-                  "bytes": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-                }
-              ]
-            }
-          },
-          "sub_invocations": []
-        }
-      ]
-    ],
+    [],
+    [],
+    [],
+    [],
     [],
     []
   ],
@@ -324,18 +312,30 @@
                   },
                   {
                     "key": {
-                      "symbol": "receipt_hash"
+                      "symbol": "inspection_window_seconds"
                     },
                     "val": {
-                      "bytes": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                      "u64": "600"
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "receipt_at"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "receipt_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {
                       "symbol": "status"
                     },
                     "val": {
-                      "u32": 0
+                      "u32": 2
                     }
                   },
                   {
@@ -484,26 +484,6 @@
           "data": {
             "contract_data": {
               "ext": "v0",
-              "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM",
-              "key": {
-                "ledger_key_nonce": {
-                  "nonce": "4270020994084947596"
-                }
-              },
-              "durability": "temporary",
-              "val": "void"
-            }
-          },
-          "ext": "v0"
-        },
-        "live_until": 6311999
-      },
-      {
-        "entry": {
-          "last_modified_ledger_seq": 0,
-          "data": {
-            "contract_data": {
-              "ext": "v0",
               "contract": "CBUSYNQKASUYFWYC3M2GUEDMX4AIVWPALDBYJPNK6554BREHTGZ2IUNF",
               "key": {
                 "vec": [
@@ -523,7 +503,7 @@
                       "symbol": "amount"
                     },
                     "val": {
-                      "i128": "120"
+                      "i128": "0"
                     }
                   },
                   {
@@ -575,7 +555,7 @@
                       "symbol": "amount"
                     },
                     "val": {
-                      "i128": "900"
+                      "i128": "1020"
                     }
                   },
                   {

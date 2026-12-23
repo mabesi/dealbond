@@ -61,9 +61,10 @@ watch the browser. The script generates the keys on the page (shown once,
 kept only in memory), never prints them and never writes them to disk.
 It needs internet access for Stellar testnet RPC and Friendbot.
 
-It runs 25 checks: preparation and key gate; Scene A delivery confirmed;
-Scene B deadline missed; owner decline; revocation and regeneration;
-and no browser errors. See [change 0013](../changes/0013-real-assistant-test-script.md)
+It runs 29 checks: preparation and key gate; Scene A delivery confirmed;
+Scene B deadline missed; Scene C delivered on time with buyer silence and
+inspection release; owner decline; revocation and regeneration; and no
+browser errors. See [change 0013](../changes/0013-real-assistant-test-script.md)
 for the last run result.
 
 ## Manual walkthrough
@@ -78,15 +79,17 @@ for the last run result.
    (20%) guarantee. The accepting side is the one that did not make the
    proposal.
 3. The readable agreement appears on the page with item, price,
-   deadline, guarantee, destination and deal hash. Nothing is locked yet.
+   deadline, inspection window, guarantee, destination and deal hash.
+   Nothing is locked yet.
 4. Owner clicks **Approve and lock 10.00 XLM**. The escrow locks both
    sides and its testnet link appears immediately.
 5. Store assistant calls `POST /api/assistant/negotiations/:id/receipt`
-   with its key; the signed receipt hash is recorded and its link
-   appears.
-6. Owner clicks **Confirm "received" and release payment**. Payment
-   releases to the store, the guarantee returns to the store, and the
-   receipt shows deal hash, receipt hash and all three transaction links.
+   with its key; the signed receipt hash is recorded, the inspection
+   window opens and its link appears.
+6. Owner clicks **Confirm "received" and release payment** inside the
+   inspection window. Payment releases to the store, the guarantee returns
+   to the store, and the receipt shows deal hash, receipt hash and all
+   three transaction links.
 
 ### Scene B — deadline missed with guarantee
 
@@ -101,6 +104,24 @@ for the last run result.
    owner can click **Claim refund with guarantee**).
 4. Refund returns 10.00 XLM + 2.00 XLM guarantee to the buyer; the refund
    link and final receipt appear.
+
+### Scene C — delivered on time, buyer silent, inspection release
+
+1. Store rules include an inspection window (the automated test uses 20
+   seconds for a short demo; default is 120 seconds, cap 7 days). Same
+   opening, proposals and owner approval: buyer opens, store joins,
+   they agree 10 XLM with a short deadline and the 20-second window.
+2. Owner clicks **Approve and lock 10.00 XLM**; escrow locks with both
+   locks and the open link appears.
+3. Store assistant records the signed receipt on time via
+   `POST /api/assistant/negotiations/:id/receipt`; the inspection window
+   opens and the page shows its countdown.
+4. The buyer stays silent. When the window ends, the page calls the
+   inspection release (`POST /api/owner/negotiations/:id/inspection-release`
+   or `POST /api/assistant/negotiations/:id/inspection-release`); the
+   payment plus the guarantee are released to the store exactly once,
+   with their own link and receipt ("Inspection window ended — store
+   paid").
 
 ### Refusal and key checks
 

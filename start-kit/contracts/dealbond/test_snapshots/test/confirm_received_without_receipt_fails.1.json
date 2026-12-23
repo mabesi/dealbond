@@ -95,6 +95,9 @@
                   "u64": "1003600"
                 },
                 {
+                  "u64": "600"
+                },
+                {
                   "bytes": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 }
               ]
@@ -146,6 +149,9 @@
                 },
                 {
                   "u64": "1003600"
+                },
+                {
+                  "u64": "600"
                 },
                 {
                   "bytes": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -299,6 +305,20 @@
                     "val": {
                       "i128": "20"
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "inspection_window_seconds"
+                    },
+                    "val": {
+                      "u64": "600"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "receipt_at"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {

@@ -63,8 +63,11 @@ sem assistente.
 O DealBond permite que dois assistentes de IA negociem uma compra dentro
 das regras da loja, transforma o acordo fechado em um resumo legível para
 o dono aprovar e segura o pagamento em um escrow Soroban na testnet da
-Stellar. O dinheiro só se move quando a entrega é provada — ou volta,
-com a garantia da loja, quando o prazo passa sem entrega.
+Stellar. Um recibo registrado no prazo inicia a janela de inspeção
+combinada no acordo: o comprador confirma dentro dela, ou o silêncio até o
+fim libera o pagamento para a loja. Se nenhum recibo for registrado até o
+prazo de entrega, o comprador recebe o valor de volta mais a garantia de
+20% da loja.
 
 Feito para o **Stellar Hacks: Full Orbit** (submissão até 29 de dezembro
 de 2026). Só testnet: sem fundos reais, sem chaves reais.
@@ -91,11 +94,45 @@ Um contrato Soroban, duas travas:
 3. **Travar.** O comprador trava o valor do acordo no escrow
    (**DealEscrow**). A loja trava uma garantia de 20% do valor no mesmo
    contrato (**ResponseBond**).
-4. **Entregar e liberar.** A entrega é provada por um recibo assinado
-   pela loja, com o hash registrado, mais a confirmação "recebi" do
-   comprador. Os dois juntos liberam o escrow e devolvem a garantia.
-5. **Ou reembolsar com garantia.** Se o prazo passar sem entrega, o
-   comprador recebe o valor de volta mais a garantia de 20% da loja.
+4. **Entregar no prazo → janela de inspeção.** Um recibo assinado pela
+   loja, registrado antes do prazo original, grava `receipt_at` e inicia a
+   janela de inspeção combinada na abertura (termo do acordo, mostrado no
+   resumo do dono, limitada a 7 dias). Dentro da janela, a confirmação
+   "recebi" do comprador libera o escrow e devolve a garantia à loja. Se o
+   comprador ficar em silêncio até o fim da janela, qualquer pessoa pode
+   chamar a liberação por inspeção e o valor mais a garantia vão para a
+   loja exatamente uma vez.
+5. **Sem recibo no prazo → reembolso com garantia.** Registrar recibo
+   depois do prazo original não inicia janela e não bloqueia nada. Se não
+   houver recibo no prazo quando o prazo vencer, qualquer pessoa pode
+   acionar o reembolso: o comprador recebe o valor de volta mais a
+   garantia de 20% da loja.
+
+### Máquina de estados do acordo
+
+Estados do contrato (fonte da verdade):
+
+- `Open` — as duas travas retidas. Um recibo registrado até o prazo grava
+  `receipt_at` e abre a janela de inspeção (`receipt_at +
+  inspection_window_seconds`). Recibo atrasado grava só o hash; nunca
+  inicia janela.
+- `Released` — terminal: ou o comprador confirmou dentro da janela
+  (`buyer_received = true`), ou a janela terminou em silêncio e
+  `claim_release_after_inspection` pagou a loja (`buyer_received =
+  false`). Qualquer nova liberação, confirmação ou reembolso é recusada.
+- `Refunded` — terminal: não havia recibo no prazo após o vencimento e
+  `claim_refund` devolveu valor mais garantia ao comprador. Qualquer nova
+  chamada é recusada.
+
+Estados derivados mostrados pela API e pela demo: `negotiating` →
+`awaiting_approval` → `locked` → `receipt_recorded` (janela de inspeção
+aberta) → `inspection_ended` (liberação por silêncio devida) →
+`released`, ou `locked` → `expired` (prazo vencido sem recibo no prazo) →
+`refunded`; `declined` encerra um acordo não aberto sem nada travado.
+Enquanto a janela de inspeção está aberta, `claim_refund` é recusado;
+depois de um recibo no prazo, é recusado permanentemente (o desfecho de
+silêncio pertence à loja). Disputa e arbitragem são roadmap declarado, não
+implementado.
 
 Regras de segurança por desenho: o assistente nunca segura a chave do
 dono; o pagamento exige aprovação explícita com valor e destino em
@@ -113,12 +150,18 @@ dado pessoal on-chain, só hashes e valores.
   registra o escopo e as decisões fechadas em 21 de dezembro de 2026.
 - NearX Start Kit instalado em `start-kit/` em 21 de dezembro de 2026
   ([mudança 0006](docs/changes/0006-start-kit-installed-and-tests-green.md)).
-- **Contrato DealBond** publicado na testnet da Stellar em 21 de dezembro
-  de 2026: um contrato, duas travas (`open_deal`, `submit_receipt`,
-  `confirm_received`, `claim_refund`), com 12 testes de contrato passando
-  ([mudança 0007](docs/changes/0007-contract-and-testnet-demo.md)).
-  Contrato na testnet:
-  [`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`](https://stellar.expert/explorer/testnet/contract/CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D).
+- **Contrato DealBond** com a janela de inspeção (DB-009) publicado na
+  testnet da Stellar em 23 de dezembro de 2026: um contrato, duas travas
+  (`open_deal`, `submit_receipt`, `confirm_received`, `claim_refund`,
+  `claim_release_after_inspection`), com 17 testes de contrato passando —
+  incluindo os 8 casos da janela de inspeção
+  ([mudança 0023](docs/changes/0023-inspection-window.md)). Contrato na
+  testnet:
+  [`CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX`](https://stellar.expert/explorer/testnet/contract/CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX).
+  O deploy anterior (`CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D`,
+  [mudança 0007](docs/changes/0007-contract-and-testnet-demo.md)) segue na
+  testnet para a demo pública existente; republicar a demo pública é uma
+  etapa separada dos donos e não foi tocada nesta mudança.
 - **Demo pública no ar** em
   [dealbond.mabesi.com.br](https://dealbond.mabesi.com.br) desde 21 de
   dezembro de 2026 (DB-008 executada,
@@ -131,10 +174,12 @@ dado pessoal on-chain, só hashes e valores.
   testnet Stellar.
 - **Demo** em `start-kit/`: dois assistentes simulados negociam dentro das
   regras da loja e do teto de gasto do dono; o dono aprova um acordo
-  legível; os dois desfechos funcionam ponta a ponta (entrega confirmada
-  liberando as duas travas, e prazo vencido devolvendo o valor mais a
-  garantia de 20% da loja); o recibo mostra o hash do acordo e os links
-  das transações. A demo roda com taxas patrocinadas pelo relayer quando
+  legível com prazo de entrega, janela de inspeção e garantia de 20%; os
+  três desfechos funcionam ponta a ponta (entrega confirmada liberando as
+  duas travas, silêncio na inspeção liberando pagamento mais garantia para
+  a loja, e ausência de recibo no prazo devolvendo o valor mais a garantia
+  de 20% da loja); o recibo mostra o hash do acordo e os links das
+  transações. A demo roda com taxas patrocinadas pelo relayer quando
   `PRIVATE_RELAYER_API_KEY` está no `start-kit/.env`, e também funciona
   sem o relayer (envio direto pelas carteiras descartáveis da demo).
 - **Assistentes reais** (DB-004 a DB-007): na mesma aba da demo o dono
@@ -177,7 +222,9 @@ pnpm dev                 # abra http://localhost:5173
 
 Com o servidor rodando, o roteiro de teste com assistentes reais abre a
 página do dono num navegador e fala com a API como dois assistentes
-(dois desfechos, recusas, decline e revogação de chave):
+(três desfechos: entrega confirmada, prazo vencido com garantia e entrega
+no prazo com silêncio do comprador e liberação por inspeção; além de
+recusas, decline e revogação de chave):
 
 ```bash
 cd start-kit

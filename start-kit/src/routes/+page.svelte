@@ -48,6 +48,7 @@
     let busy = $state<string | null>(null);
     let now = $state<number>(Math.floor(Date.now() / 1000));
     let autoClaimAttempted = $state(false);
+    let autoInspectionAttempted = $state(false);
     // True only after the owner clicked "Approve and lock" and the escrow
     // opened. The automatic refund timer never runs before that.
     let ownerApproved = $state(false);
@@ -63,6 +64,14 @@
     const countdown = $derived(
         deal && deal.status === 'open' && deal.scenario === 'missed'
             ? Math.max(0, deal.deadline - now)
+            : null,
+    );
+    const inspectionCountdown = $derived(
+        deal &&
+            deal.status === 'open' &&
+            deal.receiptHash &&
+            deal.inspectionEndsAt !== null
+            ? Math.max(0, deal.inspectionEndsAt - now)
             : null,
     );
 
@@ -81,6 +90,19 @@
             ) {
                 autoClaimAttempted = true;
                 void claimRefund();
+            }
+            if (
+                deal &&
+                ownerApproved &&
+                deal.status === 'open' &&
+                deal.receiptHash &&
+                deal.inspectionEndsAt !== null &&
+                !autoInspectionAttempted &&
+                !busy &&
+                now >= deal.inspectionEndsAt + 2
+            ) {
+                autoInspectionAttempted = true;
+                void claimInspectionRelease();
             }
         }, 500);
         return () => clearInterval(timer);
@@ -146,6 +168,7 @@
         capXlm = Math.round(cap * 100) / 100;
         ownerApproved = false;
         autoClaimAttempted = false;
+        autoInspectionAttempted = false;
         busy = 'negotiating';
         const res = await post<{ ok: boolean; message?: string } & Partial<NegotiationPayload>>(
             '/api/demo/negotiate',
@@ -182,6 +205,7 @@
         ownerApproved = true;
         deal = res.deal;
         autoClaimAttempted = false;
+        autoInspectionAttempted = false;
     }
 
     async function deliverReceipt() {
@@ -214,6 +238,24 @@
         deal = res.deal;
     }
 
+    async function claimInspectionRelease() {
+        if (busy) return;
+        error = null;
+        busy = 'inspection-releasing';
+        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
+            '/api/demo/inspection-release',
+            {},
+        );
+        busy = null;
+        if (!res.ok || !res.deal) {
+            error =
+                res.message ??
+                'The inspection release could not be claimed yet. Please try again.';
+            return;
+        }
+        deal = res.deal;
+    }
+
     async function claimRefund() {
         if (busy) return;
         error = null;
@@ -237,6 +279,7 @@
         addresses = null;
         error = null;
         autoClaimAttempted = false;
+        autoInspectionAttempted = false;
         ownerApproved = false;
     }
 
@@ -267,10 +310,17 @@
         return 'Mixed: some transactions sponsored, some submitted directly';
     }
 
-    const txLabels: { key: 'open' | 'receipt' | 'release' | 'refund'; label: string }[] = [
+    const txLabels: {
+        key: 'open' | 'receipt' | 'release' | 'inspectionRelease' | 'refund';
+        label: string;
+    }[] = [
         { key: 'open', label: 'Escrow opened (two locks)' },
         { key: 'receipt', label: "Store's signed receipt recorded" },
         { key: 'release', label: 'Buyer confirmed "received" — payment released' },
+        {
+            key: 'inspectionRelease',
+            label: 'Inspection window ended — silence released payment to the store',
+        },
         { key: 'refund', label: 'Deadline missed — refund with guarantee' },
     ];
 </script>
@@ -379,9 +429,11 @@
                         Your agent makes the deal. Stellar makes sure both sides keep it.
                     </p>
                     <p class="mt-1 max-w-3xl text-sm leading-relaxed text-stone-600">
-                        Two AI assistants agree on a purchase. You approve a plain-language deal.
-                        Your payment and the store's 20% guarantee stay locked until delivery is
-                        proven — or come back to you if the deadline passes.
+                        Two AI assistants agree on a purchase. You approve a plain-language deal
+                        with delivery deadline, inspection window and 20% store guarantee. A timely
+                        receipt starts the inspection window: confirm inside it, or silence releases
+                        the payment to the store. With no timely receipt, the deadline refunds you
+                        plus the guarantee.
                     </p>
 
                     <div
@@ -444,9 +496,9 @@
                         </div>
 
                         <p class="mt-5 text-center text-[11px] font-bold uppercase tracking-wide text-stone-400">
-                            After the lock, one of two endings
+                            After the lock, one of three endings
                         </p>
-                        <div class="mt-2 grid gap-3 md:grid-cols-2">
+                        <div class="mt-2 grid gap-3 md:grid-cols-3">
                             <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                                 <div class="flex items-center gap-2">
                                     <PackageCheck size={22} class="text-emerald-700" />
@@ -456,20 +508,35 @@
                                 </div>
                                 <p class="mt-2 flex items-start gap-2 text-sm text-emerald-900">
                                     <CircleCheck size={18} class="mt-0.5 flex-none text-emerald-700" />
-                                    Store's signed receipt + your "received" confirmation release the
-                                    payment; the store gets its guarantee back.
+                                    Store's signed receipt on time + your "received" confirmation
+                                    inside the inspection window release the payment; the store gets
+                                    its guarantee back.
+                                </p>
+                            </div>
+                            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                                <div class="flex items-center gap-2">
+                                    <ShieldCheck size={22} class="text-amber-700" />
+                                    <p class="text-sm font-bold text-amber-950">
+                                        4b · Inspection window
+                                    </p>
+                                </div>
+                                <p class="mt-2 flex items-start gap-2 text-sm text-amber-900">
+                                    <Clock size={18} class="mt-0.5 flex-none text-amber-700" />
+                                    A timely receipt opens the inspection window. Confirm inside it;
+                                    silence until it ends releases the payment and guarantee to the
+                                    store.
                                 </p>
                             </div>
                             <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4">
                                 <div class="flex items-center gap-2">
                                     <Clock size={22} class="text-sky-700" />
                                     <p class="text-sm font-bold text-sky-950">
-                                        4b · Deadline missed
+                                        4c · Deadline missed
                                     </p>
                                 </div>
                                 <p class="mt-2 flex items-start gap-2 text-sm text-sky-900">
                                     <RotateCcw size={18} class="mt-0.5 flex-none text-sky-700" />
-                                    No delivery in time: you get your payment back plus the store's
+                                    No timely receipt: you get your payment back plus the store's
                                     20% guarantee.
                                 </p>
                             </div>
@@ -519,7 +586,7 @@
                 </div>
 
                 <!-- Try both scenes -->
-                <div class="grid gap-4 lg:grid-cols-2">
+                <div class="grid gap-4 lg:grid-cols-3">
                     <div class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
                         <div class="flex items-center gap-2">
                             <PackageCheck size={22} class="text-emerald-700" />
@@ -578,6 +645,37 @@
                             <li class="flex gap-3">
                                 <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white">5</span>
                                 <span>See the refund receipt with deal hash and transaction links.</span>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
+                        <div class="flex items-center gap-2">
+                            <ShieldCheck size={22} class="text-amber-700" />
+                            <h3 class="text-base font-bold text-stone-900">
+                                Scene C · Delivered on time · buyer silent
+                            </h3>
+                        </div>
+                        <ol class="mt-4 space-y-3 text-sm text-stone-700">
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">1</span>
+                                <span>Pick <strong>Delivered on time · buyer silent</strong>, keep the cap at 10 XLM, click <strong>Start negotiation</strong>.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">2</span>
+                                <span>Read the deal including the inspection window, then click <strong>Approve and lock 10.00 XLM</strong> (or <strong>Decline</strong>).</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">3</span>
+                                <span>Click <strong>Store delivers and signs the receipt</strong>; the 20-second demo inspection window starts.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#1F1A17] text-xs font-bold text-white">4</span>
+                                <span>Stay silent: when the window ends, the payment and guarantee are released to the store automatically.</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-amber-600 text-xs font-bold text-white">5</span>
+                                <span>See the receipt: store paid after the inspection window, with deal hash and transaction links.</span>
                             </li>
                         </ol>
                     </div>
@@ -673,7 +771,7 @@
                             <span class="text-xs font-semibold uppercase tracking-wide text-stone-500">
                                 Demo outcome
                             </span>
-                            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            <div class="mt-2 grid gap-2 sm:grid-cols-3">
                                 <button
                                     type="button"
                                     disabled={controlsLocked || busy !== null}
@@ -705,6 +803,23 @@
                                     <span class="mt-1 block text-xs text-stone-600">
                                         No delivery: you get the amount back plus the store's 20%
                                         guarantee.
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={controlsLocked || busy !== null}
+                                    onclick={() => selectScenario('silence')}
+                                    class="rounded-2xl border px-4 py-3 text-left text-sm transition {scenario ===
+                                    'silence'
+                                        ? 'border-[#B3141F] bg-[#B3141F]/5 ring-1 ring-[#B3141F]'
+                                        : 'border-stone-200 hover:border-stone-300'} disabled:opacity-60"
+                                >
+                                    <span class="block font-semibold text-stone-900">
+                                        Delivered on time · buyer silent
+                                    </span>
+                                    <span class="mt-1 block text-xs text-stone-600">
+                                        A timely receipt opens the inspection window; silence releases
+                                        the payment to the store.
                                     </span>
                                 </button>
                             </div>
@@ -838,6 +953,11 @@
                         <dd class="text-right font-semibold text-stone-900">
                             {STORE_RULES.missedDeadlineSeconds} seconds
                         </dd>
+                        <dt class="text-stone-500">Inspection window (deal term)</dt>
+                        <dd class="text-right font-semibold text-stone-900">
+                            {Math.round(STORE_RULES.inspectionWindowSeconds / 60)} minutes ·{' '}
+                            {STORE_RULES.silenceInspectionWindowSeconds}s in the silent scene
+                        </dd>
                     </dl>
                 </div>
             </section>
@@ -875,6 +995,8 @@
                             <dd class="text-right font-bold text-stone-900">{approval.amountXlm} XLM</dd>
                             <dt class="text-stone-500">Delivery deadline</dt>
                             <dd class="text-right font-bold text-stone-900">{approval.deadlineLabel}</dd>
+                            <dt class="text-stone-500">Inspection window</dt>
+                            <dd class="text-right font-bold text-stone-900">{approval.inspectionWindowLabel}</dd>
                             <dt class="text-stone-500">Store guarantee (20%)</dt>
                             <dd class="text-right font-bold text-stone-900">
                                 {approval.guaranteeXlm} XLM
@@ -934,9 +1056,13 @@
                                       : 'bg-sky-100 text-sky-900'}"
                             >
                                 {deal.status === 'open'
-                                    ? 'Locked in escrow'
+                                    ? deal.receiptHash && deal.inspectionEndsAt !== null
+                                        ? 'Inspection window open'
+                                        : 'Locked in escrow'
                                     : deal.status === 'released'
-                                      ? 'Delivered · released'
+                                      ? deal.buyerReceived
+                                          ? 'Delivered · released'
+                                          : 'Inspection ended · store paid'
                                       : 'Deadline missed · refunded'}
                             </span>
                         </div>
@@ -954,6 +1080,16 @@
                             <dd class="text-right font-semibold text-stone-900">
                                 {formatDeadline(deal.deadline)}
                             </dd>
+                            <dt class="text-stone-500">Inspection window (deal term)</dt>
+                            <dd class="text-right font-semibold text-stone-900">
+                                {deal.inspectionWindowSeconds} seconds after a timely receipt
+                            </dd>
+                            {#if deal.inspectionEndsAt}
+                                <dt class="text-stone-500">Inspection window ends</dt>
+                                <dd class="text-right font-semibold text-stone-900">
+                                    {formatDeadline(deal.inspectionEndsAt)}
+                                </dd>
+                            {/if}
                             <dt class="text-stone-500">Deal hash (recorded on-chain)</dt>
                             <dd class="break-all text-right font-mono text-[11px] text-stone-700">
                                 {deal.dealHash}
@@ -1000,14 +1136,16 @@
                         </div>
 
                         <!-- Actions per phase -->
-                        {#if deal.status === 'open' && deal.scenario === 'delivered' && !deal.receiptHash}
+                        {#if deal.status === 'open' && deal.scenario !== 'missed' && !deal.receiptHash}
                             <div class="mt-5 rounded-2xl border border-stone-200 bg-stone-50 p-4">
                                 <p class="text-sm font-semibold text-stone-900">
                                     Both locks are in. Next: the store delivers.
                                 </p>
                                 <p class="mt-1 text-sm text-stone-600">
                                     The store assistant signs a delivery receipt; only its hash is
-                                    recorded on-chain. The receipt alone does not release the money.
+                                    recorded on-chain. A receipt recorded on time starts the{' '}
+                                    {deal.inspectionWindowSeconds}-second inspection window; the
+                                    receipt alone does not release the money.
                                 </p>
                                 <button
                                     type="button"
@@ -1025,7 +1163,7 @@
                         {#if deal.status === 'open' && deal.scenario === 'delivered' && deal.receiptHash}
                             <div class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                                 <p class="text-sm font-bold text-emerald-950">
-                                    Store delivered a signed receipt
+                                    Store delivered a signed receipt on time
                                 </p>
                                 <p class="mt-1 break-all font-mono text-[11px] text-emerald-900">
                                     Receipt hash: {deal.receiptHash}
@@ -1033,20 +1171,54 @@
                                 <p class="mt-1 break-all font-mono text-[11px] text-emerald-900">
                                     Store signature: {deal.receiptSignature?.slice(0, 64)}…
                                 </p>
-                                <p class="mt-2 text-sm text-emerald-900">
-                                    Your turn: confirm you received the item. The store's receipt and
-                                    your confirmation together unlock both sides.
+                                {#if inspectionCountdown !== null && inspectionCountdown > 0}
+                                    <p class="mt-2 text-sm text-emerald-900">
+                                        Inspection window ends in
+                                        <span class="font-mono text-base font-bold">{formatClock(inspectionCountdown)}</span>.
+                                        Confirm now to release the payment; silence after that releases
+                                        the payment and guarantee to the store.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onclick={confirmReceived}
+                                        disabled={busy !== null}
+                                        class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                    >
+                                        {busy === 'confirming'
+                                            ? 'Releasing the payment…'
+                                            : 'Confirm "received" and release payment'}
+                                    </button>
+                                {:else}
+                                    <p class="mt-2 text-sm text-emerald-900">
+                                        {busy === 'inspection-releasing'
+                                            ? 'Inspection window ended — releasing the payment to the store…'
+                                            : 'Inspection window ended. Silence releases the payment and guarantee to the store.'}
+                                    </p>
+                                {/if}
+                            </div>
+                        {/if}
+
+                        {#if deal.status === 'open' && deal.scenario === 'silence' && deal.receiptHash}
+                            <div class="mt-5 rounded-2xl border border-sky-200 bg-sky-50 p-4">
+                                <p class="text-sm font-bold text-sky-950">
+                                    Store delivered a signed receipt on time — inspection window open
                                 </p>
-                                <button
-                                    type="button"
-                                    onclick={confirmReceived}
-                                    disabled={busy !== null}
-                                    class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
-                                >
-                                    {busy === 'confirming'
-                                        ? 'Releasing the payment…'
-                                        : 'Confirm "received" and release payment'}
-                                </button>
+                                <p class="mt-1 break-all font-mono text-[11px] text-sky-900">
+                                    Receipt hash: {deal.receiptHash}
+                                </p>
+                                {#if inspectionCountdown !== null && inspectionCountdown > 0}
+                                    <p class="mt-2 text-sm text-sky-900">
+                                        Stay silent: the inspection window ends in
+                                        <span class="font-mono text-base font-bold">{formatClock(inspectionCountdown)}</span>.
+                                        When it ends, the payment and guarantee are released to the store.
+                                    </p>
+                                {:else}
+                                    <p class="mt-2 text-sm text-sky-900">
+                                        {busy === 'inspection-releasing'
+                                            ? 'Inspection window ended — releasing the payment to the store…'
+                                            : 'Inspection window ended. Releasing the payment and guarantee to the store.'}
+                                    </p>
+                                {/if}
                             </div>
                         {/if}
 
@@ -1104,9 +1276,18 @@
                             </span>
                             <h2 class="mt-3 text-xl font-bold text-stone-900">
                                 {deal.status === 'released'
-                                    ? 'Delivered and paid'
+                                    ? deal.buyerReceived
+                                        ? 'Delivered and paid'
+                                        : 'Inspection window ended — store paid'
                                     : 'Deadline missed — refunded with guarantee'}
                             </h2>
+                            {#if deal.status === 'released' && !deal.buyerReceived}
+                                <p class="mt-1 text-sm text-stone-600">
+                                    The store delivered on time and you stayed silent; the inspection
+                                    window ended and the payment plus the guarantee were released to
+                                    the store.
+                                </p>
+                            {/if}
 
                             <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                                 <dt class="text-stone-500">What you bought</dt>

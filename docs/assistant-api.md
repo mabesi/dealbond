@@ -35,11 +35,12 @@ key, with an unknown key, or with a revoked key is refused with `401`.
 | GET | `/negotiations` | any valid key | List negotiations visible to this assistant |
 | POST | `/negotiations` | buyer | Open a negotiation: `{ item, spendingCapXlm }` |
 | GET | `/negotiations/:id` | participant (store may read an open unjoined negotiation) | Read current state |
-| POST | `/negotiations/:id/join` | store | Join with rules: `{ rules: { listPriceXlm, floorPriceXlm, deliveryDeadlineSeconds, guaranteePercent: 20 } }` |
+| POST | `/negotiations/:id/join` | store | Join with rules: `{ rules: { listPriceXlm, floorPriceXlm, deliveryDeadlineSeconds, guaranteePercent: 20, inspectionWindowSeconds? } }` (inspection window defaults to 120s, max 7 days) |
 | POST | `/negotiations/:id/proposals` | participant | Post a proposal: `{ priceXlm, deadlineSeconds }` |
 | POST | `/negotiations/:id/accept` | participant, not the proposal's author | Accept a proposal: `{ proposalId }` — freezes the deal and moves it to owner approval |
 | POST | `/negotiations/:id/receipt` | store participant | After the owner locks the escrow, record the signed delivery receipt |
-| POST | `/negotiations/:id/refund` | buyer participant | After the deadline passes without confirmed delivery, claim the refund |
+| POST | `/negotiations/:id/refund` | buyer participant | After the deadline passes with no timely receipt, claim the refund |
+| POST | `/negotiations/:id/inspection-release` | participant | After a timely receipt's inspection window ends with no buyer confirmation, release the payment plus guarantee to the store |
 
 The web page uses owner endpoints under `/api/owner` (assistant keys
 generation/revocation, negotiation list, approve/decline, confirm
@@ -61,15 +62,20 @@ protection refuses form-like or untyped writes.
    conversation as a refused proposal, and does not become an accepted
    proposal; the assistants can continue negotiating.
 4. When the other side accepts a proposal, the deal is frozen: item,
-   price, guarantee (20%), exact deadline, deal hash. Status becomes
-   `awaiting_approval`. No funds move.
+   price, guarantee (20%), exact deadline, inspection window, deal hash.
+   Status becomes `awaiting_approval`. No funds move.
 5. The owner sees the readable agreement on the page and approves
    (locks both sides on Stellar testnet) or declines (nothing locked).
 6. After lock, the store assistant calls `/receipt` to record the signed
-   receipt hash on-chain; the owner confirms "received" on the page to
-   release the payment and return the guarantee. If the deadline passes
-   without confirmation, the refund returns the amount plus the
-   guarantee to the buyer.
+   receipt hash on-chain. A receipt recorded at or before the deadline
+   starts the inspection window; the owner can confirm "received" on the
+   page inside the window (even after the original deadline) to release
+   the payment and return the guarantee. If the buyer stays silent until
+   the window ends, the inspection release pays the store (callable by
+   anyone; the page calls it automatically). A receipt recorded after the
+   deadline starts no window. If no timely receipt exists when the
+   deadline passes, the refund returns the amount plus the guarantee to
+   the buyer.
 
 ## State and statuses
 
@@ -83,14 +89,17 @@ signed receipt, owner confirmation and refund), `acceptedProposalId`,
 `deal` and `contractId`.
 
 Statuses: `negotiating`, `awaiting_approval`, `locked`,
-`receipt_recorded`, `released`, `refunded`, `declined`, `expired`.
+`receipt_recorded` (inspection window open), `inspection_ended` (silence
+release due), `released`, `refunded`, `declined`, `expired`.
 
 When a deal exists, `deal` includes `priceXlm`, `guaranteeXlm`,
 `deadlineSeconds`, `deadline`, `deadlineIso`, `dealHash`,
-`buyerAddress`, `storeAddress`, `receiptHash`, `receiptSignature`,
+`buyerAddress`, `storeAddress`, `inspectionWindowSeconds`, `receiptAt`,
+`inspectionEndsAt`, `buyerReceived`, `receiptHash`, `receiptSignature`,
 `tx` (transaction hashes) and `links` (explorer URLs) for every step
-already recorded: `open`, `receipt`, `release`, `refund`. Links appear
-as soon as each step happens, starting when the escrow opens.
+already recorded: `open`, `receipt`, `release`, `inspectionRelease`,
+`refund`. Links appear as soon as each step happens, starting when the
+escrow opens.
 
 ## Errors
 
@@ -105,13 +114,14 @@ Errors return `{ ok: false, code, message }` with an HTTP status. The
 | `ABOVE_SPENDING_CAP` | 422 | Proposal price is above the buyer's cap |
 | `BELOW_STORE_MINIMUM` | 422 | Proposal price is below the store's lowest price |
 | `DEADLINE_OUT_OF_RULES` | 422 | Deadline is above the store's maximum |
-| `INVALID_STORE_RULES` | 422 | Store rules are missing/invalid or guarantee is not 20% |
+| `INVALID_STORE_RULES` | 422 | Store rules are missing/invalid, guarantee is not 20%, or inspection window is out of range (1s to 7 days) |
 | `INVALID_PROPOSAL`, `INVALID_DEADLINE`, `INVALID_ITEM`, `INVALID_SPENDING_CAP` | 422 | Malformed input |
 | `CANNOT_ACCEPT_OWN_PROPOSAL` | 422 | The other side must accept a proposal |
 | `PROPOSAL_NOT_FOUND`, `NEGOTIATION_NOT_FOUND` | 404 | Unknown id |
 | `INVALID_STATE` | 409 | Action is not allowed in the current status |
 | `STORE_NOT_JOINED` | 409 | Store has not joined with rules yet |
 | `OWNER_APPROVAL_REQUIRED`, `APPROVAL_MISMATCH` | 400 / 409 | Owner approval missing or not matching the frozen deal |
+| `INSPECTION_WINDOW_ENDED`, `REFUND_BLOCKED_BY_RECEIPT`, `INSPECTION_RELEASE_UNAVAILABLE` | 409 | Inspection-window outcome rules (confirm after window, refund after a timely receipt, release without a timely receipt) |
 | `DEADLINE_PASSED` | 409 | Deadline already passed for this action |
 | `FRIENDBOT_BUSY` | 503 | Testnet faucet could not fund the disposable demo wallets right now |
 | `RATE_LIMITED` | 429 | Too many requests; wait `retryAfterSeconds` (also in `Retry-After`) |
@@ -147,6 +157,13 @@ curl -s "$BASE/api/assistant/negotiations/$ID" \
 # Record the receipt after the owner locks the escrow (empty JSON body)
 curl -s -X POST "$BASE/api/assistant/negotiations/$ID/receipt" \
   -H "Authorization: Bearer $DEALBOND_STORE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+
+# After a timely receipt's inspection window ends with buyer silence,
+# release the payment plus guarantee to the store (any participant)
+curl -s -X POST "$BASE/api/assistant/negotiations/$ID/inspection-release" \
+  -H "Authorization: Bearer $DEALBOND_BUYER_KEY" \
   -H "Content-Type: application/json" \
   -d '{}'
 ```

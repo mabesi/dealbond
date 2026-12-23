@@ -5,7 +5,8 @@
  * Drives the real-assistant flow against a running local demo server:
  *   - the owner uses the page (connection keys, approve, decline, confirm)
  *   - two assistant clients talk to the API with their own connection keys
- *   - Scene A (delivery confirmed) and Scene B (deadline missed) complete
+ *   - Scene A (delivery confirmed), Scene B (deadline missed) and Scene C
+ *     (delivered on time, buyer silent, inspection release) complete
  *     end to end on Stellar testnet, plus refusal, decline and key checks.
  *
  * Usage:
@@ -134,6 +135,8 @@ async function main() {
         assert(buyerMe.status === 200 && buyerMe.body.assistant.role === 'buyer', 'buyer key works');
         assert(storeMe.status === 200 && storeMe.body.assistant.role === 'store', 'store key works');
         pass('each assistant confirmed its identity and role with its own key');
+        await page.getByRole('tab', { name: 'Negotiation' }).click();
+        pass('owner opened the Negotiation tab to watch the live deal');
 
         // ------------------------------------------------------------------
         section('Scene A — delivery confirmed (real assistants)');
@@ -247,7 +250,7 @@ async function main() {
         });
         assert(receiptA.status === 200 && receiptA.body.negotiation.status === 'receipt_recorded', 'store receipt failed');
         assert(Boolean(receiptA.body.negotiation.deal.links.receipt), 'receipt link must exist');
-        await waitStatus(page, 'Receipt recorded', 30000);
+        await waitStatus(page, 'Inspection window open', 30000);
         await page.waitForFunction(
             () => document.querySelectorAll('a[href*="stellar.expert/explorer/testnet/tx/"]').length >= 2,
             null,
@@ -320,6 +323,69 @@ async function main() {
         pass('scene B: store did not deliver; deadline passed; refund returned 10.00 + 2.00 guarantee (buyer 10002.00, store 9998.00) with refund link');
 
         // ------------------------------------------------------------------
+        section('Scene C — delivered on time, buyer silent, inspection release (real assistants)');
+        // ------------------------------------------------------------------
+        const openD = await api('/api/assistant/negotiations', {
+            method: 'POST',
+            key: buyerKey,
+            body: { item: 'Tactile mechanical keyboard', spendingCapXlm: 10 },
+        });
+        assert(openD.status === 201, 'scene C open failed');
+        const idD = openD.body.negotiation.id;
+        const joinD = await api(`/api/assistant/negotiations/${idD}/join`, {
+            method: 'POST',
+            key: storeKey,
+            body: {
+                rules: {
+                    listPriceXlm: 12,
+                    floorPriceXlm: 9,
+                    deliveryDeadlineSeconds: 1800,
+                    inspectionWindowSeconds: 20,
+                    guaranteePercent: 20,
+                },
+            },
+        });
+        assert(joinD.body.negotiation.rules.inspectionWindowSeconds === 20, 'scene C inspection window rule failed');
+        const propD = await api(`/api/assistant/negotiations/${idD}/proposals`, {
+            method: 'POST',
+            key: storeKey,
+            body: { priceXlm: 10, deadlineSeconds: 120 },
+        });
+        const acceptD = await api(`/api/assistant/negotiations/${idD}/accept`, {
+            method: 'POST',
+            key: buyerKey,
+            body: { proposalId: propD.body.negotiation.proposals[0].id },
+        });
+        assert(acceptD.body.negotiation.deal.inspectionWindowSeconds === 20, 'scene C deal must freeze the window');
+        await page.getByRole('heading', { name: 'Readable agreement', exact: true }).waitFor({ timeout: 20000 });
+        assert((await txLinks(page).count()) === 0, 'scene C: page must show no transaction link before approval');
+        await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
+        await waitStatus(page, 'Locked in escrow', 120000);
+        pass('scene C: assistants agreed 10 XLM with a 20-second inspection window; owner approved and escrow locked');
+
+        const receiptD = await api(`/api/assistant/negotiations/${idD}/receipt`, {
+            method: 'POST',
+            key: storeKey,
+        });
+        assert(receiptD.status === 200 && receiptD.body.negotiation.status === 'receipt_recorded', 'scene C receipt failed');
+        assert(receiptD.body.negotiation.deal.inspectionEndsAt > 0, 'scene C inspection window must start');
+        await waitStatus(page, 'Inspection window open', 30000);
+        pass('scene C: store recorded the signed receipt on time; inspection window started');
+
+        // Owner stays silent: the page waits for the window to end and
+        // auto-claims the inspection release to the store.
+        await waitStatus(page, 'Delivered · released', 120000);
+        await page.getByRole('heading', { name: 'Inspection window ended — store paid' }).waitFor({ timeout: 15000 });
+        const releasedD = await api(`/api/assistant/negotiations/${idD}`, { key: buyerKey });
+        const finalD = releasedD.body.negotiation;
+        assert(finalD.status === 'released', 'scene C must end released');
+        assert(finalD.deal.buyerReceived === false, 'scene C must be released without buyer confirmation');
+        assert(Boolean(finalD.deal.links.open && finalD.deal.links.receipt && finalD.deal.links.inspectionRelease), 'scene C must have open, receipt and inspection-release links');
+        assert(!finalD.deal.links.release, 'scene C must have no buyer-confirm release link');
+        assert(finalD.deal.balances.buyerXlm === '9990.00' && finalD.deal.balances.storeXlm === '10010.00', 'scene C balances mismatch');
+        pass('scene C: buyer stayed silent; inspection window ended; payment and guarantee released to the store with its own link');
+
+        // ------------------------------------------------------------------
         section('Owner decline locks nothing');
         // ------------------------------------------------------------------
         const openC = await api('/api/assistant/negotiations', {
@@ -356,6 +422,7 @@ async function main() {
         // ------------------------------------------------------------------
         section('Key revocation and regeneration (DB-005)');
         // ------------------------------------------------------------------
+        await page.getByRole('tab', { name: 'Assistant keys' }).click();
         const storeRow = page.locator(`[data-assistant-name="${storeName}"]`);
         await storeRow.getByRole('button', { name: 'Revoke' }).click();
         await storeRow.getByText('Revoked', { exact: true }).waitFor({ timeout: 10000 });
@@ -394,7 +461,7 @@ async function main() {
         assert(pageErrors.length === 0, `page errors: ${pageErrors.join(' | ')}`);
         pass('no browser page errors or console errors during the whole run');
 
-        console.log('\nAll real-assistant checks passed: Scene A, Scene B, refusals, decline, revocation and regeneration.\n');
+        console.log('\nAll real-assistant checks passed: Scene A, Scene B, Scene C, refusals, decline, revocation and regeneration.\n');
     } finally {
         await browser.close();
     }

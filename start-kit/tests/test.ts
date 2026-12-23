@@ -14,6 +14,9 @@ test('DealBond demo landing page shows the negotiation and approval flow', async
     await expect(
         page.getByRole('heading', { name: 'Scene B · Deadline missed · guarantee' }),
     ).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Scene C · Delivered on time · buyer silent' }),
+    ).toBeVisible();
     await expect(page.getByRole('tab', { name: 'How it works' })).toHaveAttribute(
         'aria-selected',
         'true',

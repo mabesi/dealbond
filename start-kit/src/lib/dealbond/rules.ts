@@ -10,9 +10,12 @@ export const STORE_RULES = {
     guaranteePercent: 20,
     deliveryDeadlineSeconds: 30 * 60,
     missedDeadlineSeconds: 20,
+    inspectionWindowSeconds: 2 * 60,
+    silenceInspectionWindowSeconds: 20,
+    maxInspectionWindowSeconds: 7 * 24 * 60 * 60,
 } as const;
 
-export type Scenario = 'delivered' | 'missed';
+export type Scenario = 'delivered' | 'missed' | 'silence';
 
 export function guaranteeXlm(priceXlm: number): number {
     return Math.round((priceXlm * STORE_RULES.guaranteePercent) / 100 * 100) / 100;
@@ -42,6 +45,10 @@ export type DealView = {
     buyerAddress: string;
     storeAddress: string;
     contractId: string;
+    inspectionWindowSeconds: number;
+    receiptAt: number | null;
+    inspectionEndsAt: number | null;
+    buyerReceived: boolean;
     receiptHash: string | null;
     receiptSignature: string | null;
     receiptText: string | null;
@@ -49,6 +56,7 @@ export type DealView = {
         open?: string;
         receipt?: string;
         release?: string;
+        inspectionRelease?: string;
         refund?: string;
     };
     txMode: 'sponsored' | 'direct' | 'mixed';
@@ -62,6 +70,8 @@ export type ApprovalView = {
     destinationAddress: string;
     deadlineLabel: string;
     deadlineIsoHint: string;
+    inspectionWindowSeconds: number;
+    inspectionWindowLabel: string;
     plainLines: string[];
     totalFromOwnerXlm: string;
 };
@@ -78,5 +88,7 @@ export type NegotiationResponse = {
         guaranteeXlm: number;
         deadlineSeconds: number;
         deadlineLabel: string;
+        inspectionWindowSeconds: number;
+        inspectionWindowLabel: string;
     };
 };

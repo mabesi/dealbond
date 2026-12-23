@@ -58,6 +58,7 @@ describe('canonical deal hash input', () => {
         buyer: 'GBUYER',
         store: 'GSTORE',
         deadline: 1_800_000_000,
+        inspectionWindowSeconds: 120,
         token: 'CTOKEN',
     };
 
@@ -68,6 +69,9 @@ describe('canonical deal hash input', () => {
             canonicalDeal({ ...base, priceStroops: '110000000' }),
         );
         expect(canonicalDeal(base)).not.toBe(canonicalDeal({ ...base, store: 'GOTHER' }));
+        expect(canonicalDeal(base)).not.toBe(
+            canonicalDeal({ ...base, inspectionWindowSeconds: 121 }),
+        );
     });
 
     it('contains only agreement terms, no personal data fields', () => {

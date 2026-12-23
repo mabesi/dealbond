@@ -1,5 +1,11 @@
 # DB-009 — Inspection window after a timely receipt
 
+Status: done (2026-12-23)
+
+## Claims
+
+- 2026-12-23 — Implemented, tested and redeployed to Stellar testnet by the implementation agent; see [`docs/changes/0023-inspection-window.md`](../changes/0023-inspection-window.md). Public demo deployment, DNS, VPS and relayer key were not touched.
+
 Approved by the owner on 23/12/2026. Implement exactly this decision; do not substitute the middle-ground or keep-as-is alternatives.
 
 ## Problem

@@ -3,11 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 const HASH = (char: string) => char.repeat(64);
 const STORE = 'GA2N2U6BY466RLFXAAWD7QJY2P2VCE7YQC335UXLVEYHFIYN6PVRWBAY';
 const BUYER = 'GBMZ6E3HUCD5UHOPYYBXDRUHG3JPCHLVF23ZUNHKB4SM4Q3PXTGY4JH5';
-const CONTRACT = 'CAFERWCCCPJGSA2JD7YP2TJQKC7JWAQ2BEN5AYP72BYYOFGXAENST56D';
+const CONTRACT = 'CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX';
 
 type ApiCall = { path: string; body: Record<string, unknown> | null };
 
-function negotiation(scenario: 'delivered' | 'missed') {
+function negotiation(scenario: 'delivered' | 'missed' | 'silence') {
     return {
         ok: true,
         outcome: {
@@ -26,6 +26,11 @@ function negotiation(scenario: 'delivered' | 'missed') {
                 scenario === 'missed'
                     ? '20 seconds after you approve (short demo deadline)'
                     : '30 minutes after you approve',
+            inspectionWindowSeconds: scenario === 'silence' ? 20 : 120,
+            inspectionWindowLabel:
+                scenario === 'silence'
+                    ? '20 seconds after a timely receipt (short demo window)'
+                    : '2 minutes after a timely receipt',
         },
         addresses: { buyer: BUYER, store: STORE },
         approval: {
@@ -37,13 +42,18 @@ function negotiation(scenario: 'delivered' | 'missed') {
                 scenario === 'missed'
                     ? '20 seconds after you approve (short demo deadline)'
                     : '30 minutes after you approve',
+            inspectionWindowSeconds: scenario === 'silence' ? 20 : 120,
+            inspectionWindowLabel:
+                scenario === 'silence'
+                    ? '20 seconds after a timely receipt (short demo window)'
+                    : '2 minutes after a timely receipt',
             plainLines: ['You are approving a payment of 10.00 XLM.'],
         },
     };
 }
 
 function dealView(
-    scenario: 'delivered' | 'missed',
+    scenario: 'delivered' | 'missed' | 'silence',
     overrides: Record<string, unknown> = {},
 ) {
     const deadline =
@@ -63,6 +73,10 @@ function dealView(
         buyerAddress: BUYER,
         storeAddress: STORE,
         contractId: CONTRACT,
+        inspectionWindowSeconds: scenario === 'silence' ? 20 : 120,
+        receiptAt: null,
+        inspectionEndsAt: null,
+        buyerReceived: false,
         receiptHash: null,
         receiptSignature: null,
         receiptText: null,
@@ -75,7 +89,7 @@ function dealView(
 
 async function mockApi(
     page: Page,
-    scenario: 'delivered' | 'missed',
+    scenario: 'delivered' | 'missed' | 'silence',
     calls: ApiCall[],
 ): Promise<void> {
     await page.route('**/api/demo/**', async (route) => {
@@ -96,10 +110,14 @@ async function mockApi(
             return route.fulfill({ json: { ok: true, deal: dealView(scenario) } });
         }
         if (path === 'deliver') {
+            const receiptAt = Math.floor(Date.now() / 1000);
             return route.fulfill({
                 json: {
                     ok: true,
                     deal: dealView(scenario, {
+                        receiptAt,
+                        inspectionEndsAt:
+                            scenario === 'silence' ? receiptAt - 5 : receiptAt + 120,
                         receiptHash: HASH('b'),
                         receiptSignature: HASH('c') + HASH('c'),
                         receiptText: '{}',
@@ -114,10 +132,31 @@ async function mockApi(
                     ok: true,
                     deal: dealView(scenario, {
                         status: 'released',
+                        buyerReceived: true,
                         receiptHash: HASH('b'),
                         receiptSignature: HASH('c') + HASH('c'),
                         receiptText: '{}',
                         tx: { open: HASH('1'), receipt: HASH('2'), release: HASH('3') },
+                        balances: { buyerXlm: '9990.00', storeXlm: '10010.00', lockedXlm: '0.00' },
+                    }),
+                },
+            });
+        }
+        if (path === 'inspection-release') {
+            return route.fulfill({
+                json: {
+                    ok: true,
+                    deal: dealView(scenario, {
+                        status: 'released',
+                        buyerReceived: false,
+                        receiptHash: HASH('b'),
+                        receiptSignature: HASH('c') + HASH('c'),
+                        receiptText: '{}',
+                        tx: {
+                            open: HASH('1'),
+                            receipt: HASH('2'),
+                            inspectionRelease: HASH('5'),
+                        },
                         balances: { buyerXlm: '9990.00', storeXlm: '10010.00', lockedXlm: '0.00' },
                     }),
                 },
@@ -222,4 +261,39 @@ test('delivery scene: every step gets its explorer link as it happens', async ({
     );
     expect(calls.map((c) => c.path)).toEqual(['negotiate', 'approve', 'deliver', 'confirm']);
     expect(calls[1]?.body).toEqual({ approved: true, scenario: 'delivered', capXlm: 10 });
+});
+
+
+test('silence scene: timely receipt, buyer stays silent, inspection release pays the store', async ({ page }) => {
+    const calls: ApiCall[] = [];
+    await mockApi(page, 'silence', calls);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'Live demo' }).click();
+
+    await page.getByRole('button', { name: /Delivered on time · buyer silent/ }).click();
+    await page.getByRole('button', { name: 'Start negotiation' }).click();
+    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toBeVisible();
+    expect(calls.map((c) => c.path)).toEqual(['negotiate']);
+
+    await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
+    await expect(page.getByText('The deal on Stellar testnet')).toBeVisible();
+    await page.getByRole('button', { name: /Store delivers and signs the receipt/ }).click();
+    await expect(
+        page.getByText('Store delivered a signed receipt on time — inspection window open'),
+    ).toBeVisible();
+
+    // No confirm click: after the window ends the page auto-claims the
+    // inspection release and shows its own link.
+    await expect.poll(() => calls.map((c) => c.path)).toEqual([
+        'negotiate',
+        'approve',
+        'deliver',
+        'inspection-release',
+    ]);
+    await expect(
+        page.getByRole('heading', { name: 'Inspection window ended — store paid' }),
+    ).toBeVisible();
+    await expect(page.locator(`a[href$="/tx/${HASH('5')}"]`).first()).toContainText(
+        'Inspection window ended — silence released payment to the store',
+    );
 });
