@@ -256,10 +256,11 @@ pnpm dev                 # open http://localhost:5173
 ```
 
 With the server running, the real-assistant test script drives the owner
-page in a browser and two assistants through the API (three scenes:
-confirmed delivery, deadline missed with guarantee, and delivered on time
-with buyer silence and inspection release; plus refusals, decline and key
-revocation):
+page in a browser and two assistants through the API (33 checks covering
+all six scenes: confirmed delivery, deadline missed with guarantee,
+inspection-window silence release, contest settled by mutual split,
+contest accepted by the store and contest withdrawn by the buyer; plus
+refusals, decline and key revocation):
 
 ```bash
 cd start-kit

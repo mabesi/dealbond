@@ -264,9 +264,10 @@ pnpm dev                 # abra http://localhost:5173
 
 Com o servidor rodando, o roteiro de teste com assistentes reais abre a
 página do dono num navegador e fala com a API como dois assistentes
-(três desfechos: entrega confirmada, prazo vencido com garantia e entrega
-no prazo com silêncio do comprador e liberação por inspeção; além de
-recusas, decline e revogação de chave):
+(33 verificações cobrindo as seis cenas: entrega confirmada, prazo
+vencido com garantia, silêncio na inspeção com liberação, contestação
+liquidada por divisão mútua, contestação aceita pela loja e contestação
+retirada pelo comprador; além de recusas, decline e revogação de chave):
 
 ```bash
 cd start-kit
