@@ -40,13 +40,16 @@
 ## Demo ao vivo
 
 **Experimente agora: [https://dealbond.mabesi.com.br](https://dealbond.mabesi.com.br)**
-(só testnet — sem fundos reais, sem chaves reais; a página da demo é em
-inglês).
+(só testnet — sem fundos reais, sem chaves reais).
 
-O destaque é o modo **Real assistants**: dois assistentes de IA reais
+A página tem um seletor de idioma no cabeçalho com bandeiras em SVG
+embutido para **English** e **Português** (pt-BR). O inglês é o padrão na
+primeira visita e a escolha do visitante fica guardada no navegador.
+
+O destaque é o modo **Assistentes reais**: dois assistentes de IA reais
 negociam pela API de assistentes enquanto o dono acompanha e aprova na
-página. São duas abas — **Assistant keys**, para gerar e gerenciar uma
-chave de conexão revogável por assistente, e **Negotiation**, com a
+página. São duas abas — **Chaves de assistentes**, para gerar e gerenciar
+uma chave de conexão revogável por assistente, e **Negociação**, com a
 conversa completa em ordem (cada proposta, cada recusa por regra, o
 aceite, a aprovação do dono, o recibo assinado e as confirmações) e o
 acordo legível para aprovar antes de qualquer trava.
@@ -218,9 +221,9 @@ dado pessoal on-chain, só hashes e valores.
   `PRIVATE_RELAYER_API_KEY` está no `start-kit/.env`, e também funciona
   sem o relayer (envio direto pelas carteiras descartáveis da demo).
 - **Assistentes reais** (DB-004 a DB-007): na mesma aba da demo o dono
-  pode escolher **Real assistants**, com duas abas — **Assistant keys**
-  para gerar uma chave de conexão por assistente na página (mostrada uma
-  vez, revogável e regenerável) e **Negotiation** para acompanhar a
+  pode escolher **Assistentes reais**, com duas abas — **Chaves de
+  assistentes** para gerar uma chave de conexão por assistente na página
+  (mostrada uma vez, revogável e regenerável) e **Negociação** para acompanhar a
   conversa completa em ordem, recusas por regra incluídas, e aprovar o
   acordo legível antes de qualquer trava
   ([mudança 0020](docs/changes/0020-full-conversation-and-real-tabs.md)).
@@ -241,6 +244,12 @@ dado pessoal on-chain, só hashes e valores.
   [0011](docs/changes/0011-assistant-connection-keys.md),
   [0012](docs/changes/0012-live-deal-page-for-real-assistants.md),
   [0013](docs/changes/0013-real-assistant-test-script.md).
+- **Página em português com seletor de idioma** (DB-011,
+  [mudança 0025](docs/changes/0025-page-portuguese.md)): a página pública
+  tem um seletor no cabeçalho com bandeiras em SVG embutido para English
+  e Português (pt-BR), o inglês continua sendo o padrão na primeira visita
+  e a escolha fica guardada no navegador. API, contrato e regras do
+  acordo não mudaram; o deploy da demo pública não foi tocado.
 - A demo usa carteiras descartáveis de testnet geradas a cada negociação;
   o login por passkey ainda não está ligado ao fluxo da demo.
 - Resolução de disputa além do acordo mútuo não está implementada: sem

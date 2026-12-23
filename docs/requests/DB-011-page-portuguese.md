@@ -1,5 +1,11 @@
 # DB-011 — Portuguese page with language selector
 
+Status: done (2026-12-23)
+
+## Claims
+
+- 2026-12-23 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/0025-page-portuguese.md`](../changes/0025-page-portuguese.md). Public demo deployment, DNS, VPS and relayer key were not touched.
+
 ## Decision
 
 Approved by the owner on December 23, 2026. Translate the public

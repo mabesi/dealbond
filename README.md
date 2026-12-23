@@ -42,6 +42,10 @@
 **Try it now: [https://dealbond.mabesi.com.br](https://dealbond.mabesi.com.br)**
 (testnet only — no real funds, no real keys).
 
+The page has a language selector in the header with inline SVG flags for
+**English** and **Português** (pt-BR). English is the default on a first
+visit and the visitor's choice is remembered in the browser.
+
 The highlight is **Real assistants** mode: two real AI assistants
 negotiate through the assistant API while the owner watches and approves
 on the page. It has two tabs — **Assistant keys**, to generate and manage
@@ -235,6 +239,12 @@ on-chain, only hashes and amounts.
   [0011](docs/changes/0011-assistant-connection-keys.md),
   [0012](docs/changes/0012-live-deal-page-for-real-assistants.md),
   [0013](docs/changes/0013-real-assistant-test-script.md).
+- **Portuguese page with language selector** (DB-011,
+  [change 0025](docs/changes/0025-page-portuguese.md)): the public page
+  has a header selector with inline SVG flags for English and Português
+  (pt-BR), English stays the default on a first visit and the choice is
+  remembered in the browser. API, contract and deal rules are unchanged;
+  the public demo deployment was not touched.
 - The demo uses disposable testnet wallets generated for each
   negotiation; passkey sign-in is not wired into the demo flow yet.
 - Dispute resolution beyond mutual agreement is not implemented: with no
