@@ -70,6 +70,9 @@
 
     const explorerTx = 'https://stellar.expert/explorer/testnet/tx';
     const explorerContract = 'https://stellar.expert/explorer/testnet/contract';
+    const SIM_STEP_INTERVAL_MS = 3000;
+    let autoPacingTimer: ReturnType<typeof setTimeout> | null = null;
+    let autoNotBefore = 0;
 
     const messages: ChatMessage[] = $derived(
         outcome
@@ -141,6 +144,7 @@
                 deal.scenario === 'missed' &&
                 !autoClaimAttempted &&
                 !busy &&
+                Date.now() >= autoNotBefore &&
                 now >= deal.deadline + 2
             ) {
                 autoClaimAttempted = true;
@@ -155,16 +159,66 @@
                 !deal.contestedAt &&
                 !autoInspectionAttempted &&
                 !busy &&
+                Date.now() >= autoNotBefore &&
                 now >= deal.inspectionEndsAt + 2
             ) {
                 autoInspectionAttempted = true;
                 void claimInspectionRelease();
             }
         }, 500);
-        return () => clearInterval(timer);
+        return () => {
+            clearInterval(timer);
+            clearAutoPacing();
+        };
     });
 
+    function clearAutoPacing() {
+        if (autoPacingTimer !== null) {
+            clearTimeout(autoPacingTimer);
+            autoPacingTimer = null;
+        }
+    }
+
+    function nextPacedStep(): (() => Promise<void>) | null {
+        if (!deal || deal.status !== 'open' || !ownerApproved || demoMode !== 'sim') return null;
+        if (!deal.receiptHash) return deliverReceipt;
+        if (deal.scenario === 'delivered') return confirmReceived;
+        if (deal.scenario === 'silence') return null;
+        if (deal.scenario === 'contest') {
+            if (!deal.contestedAt) return contestDelivery;
+            if (deal.splitBps === null) return proposeSplit;
+            if (deal.splitProposedBy === 'buyer') return acceptSplit;
+        }
+        return null;
+    }
+
+    function scheduleNextPacedStep() {
+        clearAutoPacing();
+        if (!ownerApproved || busy || !deal || demoMode !== 'sim') return;
+        if (deal.status !== 'open' || deal.scenario === 'missed') return;
+        if (deal.scenario === 'silence' && deal.receiptHash) return;
+        if (!nextPacedStep()) return;
+        autoPacingTimer = setTimeout(() => {
+            autoPacingTimer = null;
+            if (busy || !ownerApproved || !deal || demoMode !== 'sim') return;
+            const step = nextPacedStep();
+            if (step) void step();
+        }, SIM_STEP_INTERVAL_MS);
+    }
+
+    function markSimulatedStageDone() {
+        autoNotBefore = Date.now() + SIM_STEP_INTERVAL_MS;
+        scheduleNextPacedStep();
+    }
+
+    function selectDemoMode(mode: 'sim' | 'real' | 'passkey') {
+        if (demoMode === mode) return;
+        clearAutoPacing();
+        demoMode = mode;
+    }
+
     function selectTab(tab: 'intro' | 'demo') {
+        clearAutoPacing();
         activeTab = tab;
         if (typeof window !== 'undefined') {
             window.history.replaceState(null, '', tab === 'demo' ? '#demo' : '#how-it-works');
@@ -200,6 +254,7 @@
 
     function selectScenario(value: Scenario) {
         if (controlsLocked || busy) return;
+        clearAutoPacing();
         scenario = value;
         clearOutcome();
     }
@@ -208,6 +263,7 @@
         const input = event.currentTarget as HTMLInputElement;
         capInput = input.value;
         if (controlsLocked) return;
+        clearAutoPacing();
         const value = Number(capInput);
         if (Number.isFinite(value)) capXlm = value;
         clearOutcome();
@@ -215,6 +271,7 @@
 
     async function startNegotiation() {
         if (busy) return;
+        clearAutoPacing();
         error = null;
         const cap = Number(capInput);
         if (!Number.isFinite(cap) || cap <= 0 || cap > 10000) {
@@ -225,6 +282,7 @@
         ownerApproved = false;
         autoClaimAttempted = false;
         autoInspectionAttempted = false;
+        autoNotBefore = 0;
         busy = 'negotiating';
         const res = await post<{ ok: boolean; message?: string } & Partial<NegotiationPayload>>(
             '/api/demo/negotiate',
@@ -242,6 +300,7 @@
 
     async function approveDeal() {
         if (busy || !outcome || !approval || !outcome.agreed) return;
+        clearAutoPacing();
         error = null;
         busy = 'approving';
         // Send exactly the terms the owner saw in the readable agreement.
@@ -262,10 +321,12 @@
         deal = res.deal;
         autoClaimAttempted = false;
         autoInspectionAttempted = false;
+        markSimulatedStageDone();
     }
 
     async function deliverReceipt() {
         if (busy) return;
+        clearAutoPacing();
         error = null;
         busy = 'delivering';
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
@@ -277,10 +338,12 @@
             return;
         }
         deal = res.deal;
+        markSimulatedStageDone();
     }
 
     async function confirmReceived() {
         if (busy) return;
+        clearAutoPacing();
         error = null;
         busy = 'confirming';
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
@@ -292,10 +355,12 @@
             return;
         }
         deal = res.deal;
+        markSimulatedStageDone();
     }
 
     async function contestDelivery() {
         if (busy) return;
+        clearAutoPacing();
         error = null;
         busy = 'contesting';
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
@@ -308,10 +373,12 @@
             return;
         }
         deal = res.deal;
+        markSimulatedStageDone();
     }
 
     async function proposeSplit() {
         if (busy) return;
+        clearAutoPacing();
         error = null;
         busy = 'split-proposing';
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
@@ -324,10 +391,12 @@
             return;
         }
         deal = res.deal;
+        markSimulatedStageDone();
     }
 
     async function acceptSplit() {
         if (busy) return;
+        clearAutoPacing();
         error = null;
         busy = 'split-accepting';
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
@@ -340,10 +409,12 @@
             return;
         }
         deal = res.deal;
+        markSimulatedStageDone();
     }
 
     async function claimInspectionRelease() {
         if (busy) return;
+        clearAutoPacing();
         error = null;
         busy = 'inspection-releasing';
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
@@ -357,10 +428,12 @@
             return;
         }
         deal = res.deal;
+        markSimulatedStageDone();
     }
 
     async function claimRefund() {
         if (busy) return;
+        clearAutoPacing();
         error = null;
         busy = 'claiming';
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
@@ -372,10 +445,13 @@
             return;
         }
         deal = res.deal;
+        markSimulatedStageDone();
     }
 
     function resetDemo() {
         if (busy) return;
+        clearAutoPacing();
+        autoNotBefore = 0;
         deal = null;
         outcome = null;
         approval = null;
@@ -1275,7 +1351,7 @@
                         <button
                             type="button"
                             aria-pressed={demoMode === 'sim'}
-                            onclick={() => (demoMode = 'sim')}
+                            onclick={() => selectDemoMode('sim')}
                             class="rounded-xl px-4 py-2 text-sm font-bold transition {demoMode ===
                             'sim'
                                 ? 'bg-[#1F1A17] text-white'
@@ -1286,7 +1362,7 @@
                         <button
                             type="button"
                             aria-pressed={demoMode === 'real'}
-                            onclick={() => (demoMode = 'real')}
+                            onclick={() => selectDemoMode('real')}
                             class="rounded-xl px-4 py-2 text-sm font-bold transition {demoMode ===
                             'real'
                                 ? 'bg-[#1F1A17] text-white'
@@ -1297,7 +1373,7 @@
                         <button
                             type="button"
                             aria-pressed={demoMode === 'passkey'}
-                            onclick={() => (demoMode = 'passkey')}
+                            onclick={() => selectDemoMode('passkey')}
                             class="rounded-xl px-4 py-2 text-sm font-bold transition {demoMode ===
                             'passkey'
                                 ? 'bg-[#1F1A17] text-white'
@@ -1587,8 +1663,8 @@
                                                 )}
                                                 {outcome.capXlm} XLM.
                                                 {t(
-                                                    'Store rules are data, not instructions, so a price outside the agreement never executes on its own. Raise the cap above the input and run the negotiation again if you want to continue.',
-                                                    'Regras da loja são dados, não instruções, então um preço fora do acordo nunca é executado sozinho. Aumente o teto acima do valor informado e faça a negociação novamente se quiser continuar.',
+                                                    "The store's limits are fixed before the negotiation, so a price outside the agreement never executes on its own. Raise the cap above the input and run the negotiation again if you want to continue.",
+                                                    'Os limites da loja são fixados antes da negociação, então um preço fora do acordo nunca é executado sozinho. Aumente o teto acima do valor informado e faça a negociação novamente se quiser continuar.',
                                                 )}
                                             </p>
                                         </div>
@@ -1601,8 +1677,8 @@
                                     class="text-sm font-bold uppercase tracking-wide text-stone-500"
                                 >
                                     {t(
-                                        'Store rules — data, not instructions',
-                                        'Regras da loja — dados, não instruções',
+                                        "Store's price and delivery rules",
+                                        'Preços e regras de entrega da loja',
                                     )}
                                 </h3>
                                 <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">

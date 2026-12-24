@@ -217,7 +217,10 @@ dado pessoal on-chain, só hashes e valores.
   garantia de 20% da loja, e entrega no prazo contestada pelo comprador e
   liquidada por divisão mútua 70/30 com hash do motivo, valores da divisão
   e garantia devolvida); o recibo mostra o hash do acordo e os links das
-  transações. A demo roda com taxas patrocinadas pelo relayer quando
+  transações. Depois que o dono aprova, o fluxo simulado avança uma etapa
+  a cada 3 segundos e mostra cada resultado conforme acontece (os botões
+  de etapa continuam funcionando para avançar mais cedo). A demo roda com
+  taxas patrocinadas pelo relayer quando
   `PRIVATE_RELAYER_API_KEY` está no `start-kit/.env`, e também funciona
   sem o relayer (envio direto pelas carteiras descartáveis da demo).
 - **Assistentes reais** (DB-004 a DB-007): na mesma aba da demo o dono

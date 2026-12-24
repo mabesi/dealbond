@@ -8,9 +8,7 @@ test('DealBond demo landing page shows the negotiation and approval flow', async
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'What is DealBond?' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Tools used' })).toBeVisible();
-    await expect(
-        page.getByRole('heading', { name: 'Scene A · Delivery confirmed' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Scene A · Delivery confirmed' })).toBeVisible();
     await expect(
         page.getByRole('heading', { name: 'Scene B · Deadline missed · guarantee' }),
     ).toBeVisible();
@@ -30,6 +28,8 @@ test('DealBond demo landing page shows the negotiation and approval flow', async
     await page.getByRole('tab', { name: 'Live demo' }).click();
     await expect(page.getByText('The two assistants negotiate')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start negotiation' })).toBeVisible();
-    await expect(page.getByText('Store rules — data, not instructions')).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: "Store's price and delivery rules" }),
+    ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'What is DealBond?' })).toHaveCount(0);
 });

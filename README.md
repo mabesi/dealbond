@@ -211,7 +211,10 @@ on-chain, only hashes and amounts.
   the store, no timely receipt refunding the amount plus the store's 20%
   guarantee, and delivered-on-time buyer contest settled by a mutual
   70/30 split with the reason hash, split amounts and returned guarantee);
-  the receipt shows the deal hash and transaction links. The demo runs with relayer-sponsored fees when
+  the receipt shows the deal hash and transaction links. After the owner
+  approves, the simulated flow advances one stage every 3 seconds and shows
+  each result as it happens (the step buttons still work for moving ahead
+  sooner). The demo runs with relayer-sponsored fees when
   `PRIVATE_RELAYER_API_KEY` is set in `start-kit/.env`, and also works
   without the relayer (direct submission from the disposable demo
   wallets).

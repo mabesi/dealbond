@@ -1,5 +1,11 @@
 # DB-015 — Simulated flow pacing and visitor title
 
+Status: done (2026-12-24)
+
+## Claims
+
+- 2026-12-24 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/DB-015-simulated-pacing-title.md`](../changes/DB-015-simulated-pacing-title.md). No production publication; VPS, DNS, Caddy, Hostinger and the public demo were not touched.
+
 ## Origin
 
 Owner review of the public demo on December 24, 2026.
