@@ -1,5 +1,11 @@
 # DB-016 — Dialogue pacing: 3 seconds between assistant lines
 
+Status: done (2026-12-24)
+
+## Claims
+
+- 2026-12-24 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/DB-016-dialogue-pacing.md`](../changes/DB-016-dialogue-pacing.md). No production publication; VPS, DNS, Caddy, Hostinger and the public demo were not touched.
+
 ## Origin
 
 Owner clarification on December 24, 2026: the 3-second pacing

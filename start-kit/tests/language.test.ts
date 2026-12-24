@@ -220,7 +220,9 @@ for (const viewport of VIEWPORTS) {
 
         // Negotiation and readable agreement.
         await page.getByRole('button', { name: 'Iniciar negociação' }).click();
-        await expect(page.getByRole('heading', { name: 'Acordo legível' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Acordo legível' })).toBeVisible({
+            timeout: 15000,
+        });
         await expect(page.getByText('Você está aprovando um pagamento de')).toBeVisible();
         await expect(
             page.getByText('O dinheiro vai para a carteira do assistente da loja'),

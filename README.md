@@ -211,8 +211,10 @@ on-chain, only hashes and amounts.
   the store, no timely receipt refunding the amount plus the store's 20%
   guarantee, and delivered-on-time buyer contest settled by a mutual
   70/30 split with the reason hash, split amounts and returned guarantee);
-  the receipt shows the deal hash and transaction links. After the owner
-  approves, the simulated flow advances one stage every 3 seconds and shows
+  the receipt shows the deal hash and transaction links. In the simulated
+  flow the assistant dialogue lines appear one at a time every 3 seconds,
+  followed by a 3-second pause before the approval/transaction steps; after
+  the owner approves, the flow advances one stage every 3 seconds and shows
   each result as it happens (the step buttons still work for moving ahead
   sooner). The demo runs with relayer-sponsored fees when
   `PRIVATE_RELAYER_API_KEY` is set in `start-kit/.env`, and also works

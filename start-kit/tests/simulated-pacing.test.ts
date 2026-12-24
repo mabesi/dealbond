@@ -7,13 +7,16 @@ const CONTRACT = 'CC65GP7VBSWDYK2QOWIMNTMN56EWA4CJLZBC2SBMRBFQM6TJ3GYK5HNC';
 
 type TimedCall = { path: string; at: number };
 
-async function mockDelivered(page: Page, calls: TimedCall[]) {
+async function mockDelivered(page: Page, calls: TimedCall[], messageCount = 1) {
     const negotiation = {
         ok: true,
         outcome: {
             capXlm: 10,
             scenario: 'delivered',
-            messages: [{ from: 'store', text: 'Store assistant: "Rules."' }],
+            messages: Array.from({ length: messageCount }, (_, index) => ({
+                from: index % 2 === 0 ? 'store' : 'buyer',
+                text: `${index % 2 === 0 ? 'Store' : 'Buyer'} assistant: "Dialogue line ${index + 1}."`,
+            })),
             agreed: true,
             needsCapApproval: false,
             priceXlm: 10,
@@ -120,7 +123,7 @@ test('simulated flow spaces each automatic stage by about 3 seconds and shows re
     await page.getByRole('button', { name: 'Start negotiation' }).click();
     await expect(
         page.getByRole('heading', { name: 'Readable agreement', exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 9000 });
     await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
     await expect(page.getByText('The deal on Stellar testnet')).toBeVisible();
 
@@ -149,6 +152,41 @@ test('simulated flow spaces each automatic stage by about 3 seconds and shows re
     await expect(page.locator(`a[href$="/tx/${HASH('3')}"]`).first()).toContainText(
         'Buyer confirmed "received" — payment released',
     );
+});
+
+test('assistant dialogue lines appear one at a time every 3 seconds, then a 3-second pause before approval', async ({
+    page,
+}) => {
+    const calls: TimedCall[] = [];
+    await mockDelivered(page, calls, 2);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'Live demo' }).click();
+    const startedAt = Date.now();
+    await page.getByRole('button', { name: 'Start negotiation' }).click();
+
+    // First line appears immediately; the second line and approval wait.
+    await expect(page.getByText('Dialogue line 1.')).toBeVisible();
+    await expect(page.getByText('Dialogue line 2.')).toHaveCount(0);
+    await expect(
+        page.getByRole('heading', { name: 'Readable agreement', exact: true }),
+    ).toHaveCount(0);
+
+    // Second line appears about 3 seconds after the first.
+    await expect(page.getByText('Dialogue line 2.')).toBeVisible({ timeout: 6000 });
+    const secondLineAt = Date.now();
+    expect(secondLineAt - startedAt).toBeGreaterThanOrEqual(2700);
+    expect(
+        await page.getByRole('heading', { name: 'Readable agreement', exact: true }).count(),
+    ).toBe(0);
+
+    // Three-second pause after the last dialogue line before approval/transaction UI.
+    await expect(
+        page.getByRole('heading', { name: 'Readable agreement', exact: true }),
+    ).toBeVisible({ timeout: 6000 });
+    const approvalAt = Date.now();
+    expect(approvalAt - secondLineAt).toBeGreaterThanOrEqual(2700);
+    expect(approvalAt - secondLineAt).toBeLessThan(5000);
+    expect(calls.map((c) => c.path)).toEqual(['negotiate']);
 });
 
 test('visitor-friendly store rules title in English and Portuguese', async ({ page }) => {

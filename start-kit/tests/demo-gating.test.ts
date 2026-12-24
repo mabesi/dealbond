@@ -122,8 +122,7 @@ async function mockApi(
                     ok: true,
                     deal: dealView(scenario, {
                         receiptAt,
-                        inspectionEndsAt:
-                            scenario === 'silence' ? receiptAt - 5 : receiptAt + 120,
+                        inspectionEndsAt: scenario === 'silence' ? receiptAt - 5 : receiptAt + 120,
                         receiptHash: HASH('b'),
                         receiptSignature: HASH('c') + HASH('c'),
                         receiptText: '{}',
@@ -266,7 +265,11 @@ test('missed-deadline scene: nothing happens before the owner approves', async (
     await page.getByRole('button', { name: /Deadline missed/ }).click();
     await page.getByRole('button', { name: 'Start negotiation' }).click();
 
-    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Readable agreement', exact: true }),
+    ).toBeVisible({
+        timeout: 15000,
+    });
     await expect(page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Decline' })).toBeVisible();
 
@@ -279,7 +282,9 @@ test('missed-deadline scene: nothing happens before the owner approves', async (
 
     // Decline locks nothing either.
     await page.getByRole('button', { name: 'Decline' }).click();
-    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toHaveCount(0);
+    await expect(
+        page.getByRole('heading', { name: 'Readable agreement', exact: true }),
+    ).toHaveCount(0);
     await page.waitForTimeout(1000);
     expect(calls.map((c) => c.path)).toEqual(['negotiate']);
 
@@ -292,17 +297,14 @@ test('missed-deadline scene: nothing happens before the owner approves', async (
 
     // The open-escrow transaction link appears immediately (live section
     // and, after the refund, the final receipt).
-    await expect(
-        page.locator(`a[href$="/tx/${HASH('1')}"]`).first(),
-    ).toContainText('Escrow opened (two locks)');
+    await expect(page.locator(`a[href$="/tx/${HASH('1')}"]`).first()).toContainText(
+        'Escrow opened (two locks)',
+    );
 
     // After approval, the expired deadline auto-claims the refund and shows its link.
-    await expect.poll(() => calls.map((c) => c.path)).toEqual([
-        'negotiate',
-        'negotiate',
-        'approve',
-        'claim',
-    ]);
+    await expect
+        .poll(() => calls.map((c) => c.path))
+        .toEqual(['negotiate', 'negotiate', 'approve', 'claim']);
     await expect(page.getByText('Deadline missed — refunded with guarantee')).toBeVisible();
     await expect(page.locator(`a[href$="/tx/${HASH('4')}"]`).first()).toContainText(
         'Deadline missed — refund with guarantee',
@@ -316,7 +318,11 @@ test('delivery scene: every step gets its explorer link as it happens', async ({
     await page.getByRole('tab', { name: 'Live demo' }).click();
 
     await page.getByRole('button', { name: 'Start negotiation' }).click();
-    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Readable agreement', exact: true }),
+    ).toBeVisible({
+        timeout: 15000,
+    });
     await expect(page.locator('a[href*="stellar.expert/explorer/testnet/tx/"]')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
@@ -342,8 +348,9 @@ test('delivery scene: every step gets its explorer link as it happens', async ({
     expect(calls[1]?.body).toEqual({ approved: true, scenario: 'delivered', capXlm: 10 });
 });
 
-
-test('silence scene: timely receipt, buyer stays silent, inspection release pays the store', async ({ page }) => {
+test('silence scene: timely receipt, buyer stays silent, inspection release pays the store', async ({
+    page,
+}) => {
     const calls: ApiCall[] = [];
     await mockApi(page, 'silence', calls);
     await page.goto('/');
@@ -351,7 +358,11 @@ test('silence scene: timely receipt, buyer stays silent, inspection release pays
 
     await page.getByRole('button', { name: /Delivered on time · buyer silent/ }).click();
     await page.getByRole('button', { name: 'Start negotiation' }).click();
-    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Readable agreement', exact: true }),
+    ).toBeVisible({
+        timeout: 15000,
+    });
     expect(calls.map((c) => c.path)).toEqual(['negotiate']);
 
     await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
@@ -363,12 +374,9 @@ test('silence scene: timely receipt, buyer stays silent, inspection release pays
 
     // No confirm click: after the window ends the page auto-claims the
     // inspection release and shows its own link.
-    await expect.poll(() => calls.map((c) => c.path)).toEqual([
-        'negotiate',
-        'approve',
-        'deliver',
-        'inspection-release',
-    ]);
+    await expect
+        .poll(() => calls.map((c) => c.path))
+        .toEqual(['negotiate', 'approve', 'deliver', 'inspection-release']);
     await expect(
         page.getByRole('heading', { name: 'Inspection window ended — store paid' }),
     ).toBeVisible();
@@ -376,7 +384,6 @@ test('silence scene: timely receipt, buyer stays silent, inspection release pays
         'Inspection window ended — silence released payment to the store',
     );
 });
-
 
 test('contest scene: buyer contests, both sides agree a 70/30 split', async ({ page }) => {
     const calls: ApiCall[] = [];
@@ -386,11 +393,17 @@ test('contest scene: buyer contests, both sides agree a 70/30 split', async ({ p
 
     await page.getByRole('button', { name: /Delivered on time · buyer contests/ }).click();
     await page.getByRole('button', { name: 'Start negotiation' }).click();
-    await expect(page.getByRole('heading', { name: 'Readable agreement', exact: true })).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Readable agreement', exact: true }),
+    ).toBeVisible({
+        timeout: 15000,
+    });
     await page.getByRole('button', { name: /Approve and lock 10\.00 XLM/ }).click();
     await expect(page.getByText('The deal on Stellar testnet')).toBeVisible();
     await page.getByRole('button', { name: /Store delivers and signs the receipt/ }).click();
-    await expect(page.getByText('Store delivered a signed receipt on time — inspection window open')).toBeVisible();
+    await expect(
+        page.getByText('Store delivered a signed receipt on time — inspection window open'),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: 'Buyer contests the delivery' }).click();
     await expect(page.getByText('Delivery contested — automatic outcomes frozen')).toBeVisible();

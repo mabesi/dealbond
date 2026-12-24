@@ -71,8 +71,13 @@
     const explorerTx = 'https://stellar.expert/explorer/testnet/tx';
     const explorerContract = 'https://stellar.expert/explorer/testnet/contract';
     const SIM_STEP_INTERVAL_MS = 3000;
+    const SIM_DIALOGUE_INTERVAL_MS = 3000;
     let autoPacingTimer: ReturnType<typeof setTimeout> | null = null;
+    let dialogueTimers: ReturnType<typeof setTimeout>[] = [];
     let autoNotBefore = 0;
+    let visibleMessageCount = $state(0);
+    let dialogueFinished = $state(false);
+    let approvalReady = $state(false);
 
     const messages: ChatMessage[] = $derived(
         outcome
@@ -169,8 +174,52 @@
         return () => {
             clearInterval(timer);
             clearAutoPacing();
+            clearDialoguePacing();
         };
     });
+
+    function clearDialoguePacing() {
+        for (const timer of dialogueTimers) clearTimeout(timer);
+        dialogueTimers = [];
+    }
+
+    function resetDialoguePacing() {
+        clearDialoguePacing();
+        visibleMessageCount = 0;
+        dialogueFinished = false;
+        approvalReady = false;
+    }
+
+    function startDialoguePacing(count: number) {
+        resetDialoguePacing();
+        if (count <= 0) {
+            dialogueFinished = true;
+            dialogueTimers.push(
+                setTimeout(() => {
+                    approvalReady = true;
+                }, SIM_DIALOGUE_INTERVAL_MS),
+            );
+            return;
+        }
+        visibleMessageCount = 1;
+        if (count === 1) dialogueFinished = true;
+        for (let index = 2; index <= count; index++) {
+            dialogueTimers.push(
+                setTimeout(
+                    () => {
+                        visibleMessageCount = index;
+                        if (index === count) dialogueFinished = true;
+                    },
+                    (index - 1) * SIM_DIALOGUE_INTERVAL_MS,
+                ),
+            );
+        }
+        dialogueTimers.push(
+            setTimeout(() => {
+                approvalReady = true;
+            }, count * SIM_DIALOGUE_INTERVAL_MS),
+        );
+    }
 
     function clearAutoPacing() {
         if (autoPacingTimer !== null) {
@@ -246,6 +295,7 @@
     }
 
     function clearOutcome() {
+        resetDialoguePacing();
         outcome = null;
         approval = null;
         addresses = null;
@@ -272,6 +322,7 @@
     async function startNegotiation() {
         if (busy) return;
         clearAutoPacing();
+        resetDialoguePacing();
         error = null;
         const cap = Number(capInput);
         if (!Number.isFinite(cap) || cap <= 0 || cap > 10000) {
@@ -296,6 +347,7 @@
         outcome = res.outcome ?? null;
         approval = res.approval ?? null;
         addresses = res.addresses ?? null;
+        startDialoguePacing(res.outcome?.messages.length ?? 0);
     }
 
     async function approveDeal() {
@@ -451,6 +503,7 @@
     function resetDemo() {
         if (busy) return;
         clearAutoPacing();
+        resetDialoguePacing();
         autoNotBefore = 0;
         deal = null;
         outcome = null;
@@ -1587,7 +1640,7 @@
                                 </div>
                             </div>
 
-                            {#if messages.length > 0}
+                            {#if visibleMessageCount > 0}
                                 <div
                                     class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm"
                                 >
@@ -1605,7 +1658,7 @@
                                         </span>
                                     </div>
                                     <div class="mt-4 space-y-3">
-                                        {#each messages as message}
+                                        {#each messages.slice(0, visibleMessageCount) as message}
                                             <div
                                                 class="flex {message.from === 'buyer'
                                                     ? 'justify-end'
@@ -1642,7 +1695,7 @@
                                         {/each}
                                     </div>
 
-                                    {#if outcome?.needsCapApproval}
+                                    {#if outcome?.needsCapApproval && dialogueFinished}
                                         <div
                                             class="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
                                         >
@@ -1776,7 +1829,7 @@
                                 </div>
                             {/if}
 
-                            {#if outcome?.agreed && !deal && approval}
+                            {#if outcome?.agreed && approvalReady && !deal && approval}
                                 <div
                                     class="rounded-3xl border-2 border-[#B3141F]/30 bg-white p-6 shadow-sm"
                                 >
