@@ -1,5 +1,5 @@
 <!--
- Isolated local passkey test (owner decision, 2026-12-21).
+ Isolated local passkey test (owner decision, 2026-12-21; fixes in DB-013).
 
  This route is NOT part of the visitor flow and refuses to run anywhere but
  localhost. It proves, on the owner's own device, that the Start Kit passkey
@@ -13,16 +13,7 @@
 -->
 <script lang="ts">
     import { onMount } from 'svelte';
-    import {
-        Address,
-        BASE_FEE,
-        Contract,
-        Keypair,
-        TransactionBuilder,
-        nativeToScVal,
-        xdr,
-    } from '@stellar/stellar-sdk';
-    import { Api } from '@stellar/stellar-sdk/rpc';
+    import { Keypair } from '@stellar/stellar-sdk';
     import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
     import {
         PUBLIC_ACCOUNT_WASM_HASH,
@@ -33,18 +24,24 @@
     } from '$app/env/public';
     import { browser } from '$app/env';
     import { rpc } from '#lib/stellar/rpc.js';
-    import { userDismissedPasskey } from '#lib/stellar/smartAccountClient.js';
+    import {
+        PASSKEY_TEST_AMOUNT_XLM as AMOUNT_XLM,
+        PASSKEY_TEST_DEADLINE_SECONDS as DEADLINE_SECONDS,
+        PASSKEY_TEST_GUARANTEE_XLM as GUARANTEE_XLM,
+        PASSKEY_TEST_INSPECTION_WINDOW_SECONDS as INSPECTION_WINDOW_SECONDS,
+        PASSKEY_TEST_ITEM as ITEM,
+        PasskeyTestError,
+        deploymentFailureMessage,
+        describePasskeyTestError,
+        isPasskeyCancellation,
+        resolveContextRuleIds,
+        simulateAndSignApproval,
+        type PasskeyTestAction,
+    } from '#lib/stellar/passkeyTest.js';
     import artifacts from '../../../caatinga.artifacts.json';
 
     const DEALBOND_CONTRACT_ID = artifacts.networks.testnet.contracts.dealbond.contractId;
     const DEPLOYER_STORAGE_KEY = 'dealbond-passkey-test-deployer-secret';
-
-    // The readable summary the owner approves. The signature binds exactly
-    // these values: buyer = the passkey smart account, store = destination,
-    // amount = 10 XLM, guarantee = 20% locked by the store.
-    const ITEM = 'Tactile mechanical keyboard';
-    const AMOUNT_XLM = 10;
-    const GUARANTEE_XLM = 2;
 
     let isLocal = $state(browser && ['localhost', '127.0.0.1'].includes(window.location.hostname));
     let username = $state('dealbond-test');
@@ -79,12 +76,21 @@
         return fresh;
     }
 
-    async function fundWithFriendbot(publicKey: string): Promise<void> {
+    async function fundWithFriendbot(
+        publicKey: string,
+        purpose: 'deployer' | 'store',
+    ): Promise<void> {
+        const outcome =
+            purpose === 'deployer'
+                ? 'The smart account was not created.'
+                : 'The approval was not signed or submitted.';
         const res = await fetch(
             `https://friendbot.stellar.org/?addr=${encodeURIComponent(publicKey)}`,
         );
         if (!res.ok && res.status !== 400) {
-            throw new Error(`Friendbot answered HTTP ${res.status} for ${publicKey}`);
+            throw new PasskeyTestError(
+                `Friendbot answered HTTP ${res.status} while funding the disposable ${purpose}. ${outcome}`,
+            );
         }
         for (let attempt = 0; attempt < 20; attempt++) {
             try {
@@ -94,37 +100,34 @@
                 await new Promise((resolve) => setTimeout(resolve, 1500));
             }
         }
-        throw new Error(`Account ${publicKey} did not appear after Friendbot funding`);
+        throw new PasskeyTestError(
+            `The disposable ${purpose} did not appear on Stellar testnet after Friendbot funding. ${outcome}`,
+        );
     }
 
-    function exactError(err: unknown): string {
-        if (userDismissedPasskey(err)) {
-            return 'Passkey prompt cancelled. Nothing was created, approved or submitted.';
-        }
-        const name = (err as { name?: string } | null)?.name;
-        const message = err instanceof Error ? err.message : String(err);
-        return name && name !== 'Error' ? `${name}: ${message}` : message;
-    }
-
-    async function run(label: string, action: () => Promise<void>): Promise<void> {
+    async function run(
+        action: PasskeyTestAction,
+        label: string,
+        work: () => Promise<void>,
+    ): Promise<void> {
         busy = label;
         error = '';
         try {
-            await action();
+            await work();
         } catch (err) {
-            error = exactError(err);
+            error = describePasskeyTestError(err, action);
             status = `${label} did not complete.`;
-            if (userDismissedPasskey(err)) checks.cancelled = true;
+            if (isPasskeyCancellation(err)) checks.cancelled = true;
         } finally {
             busy = '';
         }
     }
 
     async function createAccount(): Promise<void> {
-        await run('Create account', async () => {
-            if (!kit || !deployer) throw new Error('Test client is not ready yet');
+        await run('create', 'Create account', async () => {
+            if (!kit || !deployer) throw new PasskeyTestError('The test client is not ready yet.');
             status = 'Funding the disposable deployer with Friendbot…';
-            await fundWithFriendbot(deployer.publicKey());
+            await fundWithFriendbot(deployer.publicKey(), 'deployer');
             status = 'Creating the passkey and deploying the smart account (no relayer)…';
             const result = await kit.createWallet('DealBond', username.trim() || 'dealbond-test', {
                 autoSubmit: true,
@@ -133,10 +136,15 @@
                 forceMethod: 'rpc',
             });
             if (!result.submitResult?.success) {
-                throw result.submitResult?.error ?? new Error('Smart account deployment failed');
+                throw new PasskeyTestError(deploymentFailureMessage(result.submitResult?.error));
             }
             contractAddress = result.contractId;
             credentialId = result.credentialId;
+            if (!result.fundResult?.success) {
+                throw new PasskeyTestError(
+                    `The smart account was deployed at ${result.contractId}, but Friendbot did not fund it on Stellar testnet. The account cannot pay the 10 XLM deal amount yet.`,
+                );
+            }
             checks.created = true;
             status =
                 `Disposable smart account created and funded on testnet. ` +
@@ -145,8 +153,8 @@
     }
 
     async function logout(): Promise<void> {
-        await run('Log out', async () => {
-            if (!kit) throw new Error('Test client is not ready yet');
+        await run('logout', 'Log out', async () => {
+            if (!kit) throw new PasskeyTestError('The test client is not ready yet.');
             await kit.disconnect();
             contractAddress = null;
             status =
@@ -155,10 +163,14 @@
     }
 
     async function login(): Promise<void> {
-        await run('Log in', async () => {
-            if (!kit) throw new Error('Test client is not ready yet');
+        await run('login', 'Log in', async () => {
+            if (!kit) throw new PasskeyTestError('The test client is not ready yet.');
             const result = await kit.connectWallet({ prompt: true, fresh: true });
-            if (!result) throw new Error('No wallet was connected');
+            if (!result) {
+                throw new PasskeyTestError(
+                    'No existing smart account was found for that passkey. Create the disposable account first.',
+                );
+            }
             contractAddress = result.contractId;
             credentialId = result.credentialId;
             if (checks.created) checks.returned = true;
@@ -174,14 +186,17 @@
     }
 
     async function signApproval(): Promise<void> {
-        await run('Sign approval', async () => {
+        await run('sign', 'Sign approval', async () => {
             if (!kit || !deployer || !store || !contractAddress) {
-                throw new Error('Create the account and stay logged in before signing');
+                throw new PasskeyTestError(
+                    'Create the disposable account and stay logged in before signing the approval.',
+                );
             }
-            status = 'Funding the disposable store so the simulation can lock its guarantee…';
-            await fundWithFriendbot(store.publicKey());
+            const activeKit = kit;
+            status = 'Funding the disposable store so the simulation can lock its 2 XLM guarantee…';
+            await fundWithFriendbot(store.publicKey(), 'store');
 
-            const deadline = Math.floor(Date.now() / 1000) + 3600;
+            const deadline = Math.floor(Date.now() / 1000) + DEADLINE_SECONDS;
             const canonical = JSON.stringify({
                 item: ITEM,
                 amountXlm: AMOUNT_XLM,
@@ -189,6 +204,7 @@
                 buyer: contractAddress,
                 store: store.publicKey(),
                 deadline,
+                inspectionWindowSeconds: INSPECTION_WINDOW_SECONDS,
                 token: PUBLIC_NATIVE_TOKEN_CONTRACT,
             });
             dealHash = await sha256Hex(canonical);
@@ -197,54 +213,38 @@
             );
 
             const source = await rpc.getAccount(deployer.publicKey());
-            const transaction = new TransactionBuilder(source, {
-                fee: BASE_FEE,
-                networkPassphrase: PUBLIC_STELLAR_NETWORK_PASSPHRASE,
-            })
-                .addOperation(
-                    new Contract(DEALBOND_CONTRACT_ID).call(
-                        'open_deal',
-                        new Address(contractAddress).toScVal(),
-                        new Address(store.publicKey()).toScVal(),
-                        new Address(PUBLIC_NATIVE_TOKEN_CONTRACT).toScVal(),
-                        nativeToScVal(BigInt(AMOUNT_XLM) * 10_000_000n, { type: 'i128' }),
-                        nativeToScVal(BigInt(deadline), { type: 'u64' }),
-                        xdr.ScVal.scvBytes(hashBytes),
-                    ),
-                )
-                .setTimeout(50)
-                .build();
+            const credentials = await activeKit.credentials.getAll();
+            const contextRuleIds = resolveContextRuleIds(
+                credentials,
+                credentialId,
+                contractAddress,
+            );
 
             status = 'Simulating open_deal with exactly the summary above…';
-            const simulation = await rpc.simulateTransaction(transaction);
-            if (!Api.isSimulationSuccess(simulation) || !simulation.result) {
-                throw new Error(`Simulation failed: ${JSON.stringify(simulation).slice(0, 400)}`);
-            }
-            const buyerEntry = (simulation.result.auth ?? []).find((entry) => {
-                const credentials = entry.credentials;
-                if (credentials.type === 'sorobanCredentialsSourceAccount') return false;
-                const withAddress = credentials as unknown as {
-                    address?: xdr.ScAddress;
-                    addressV2?: { address: xdr.ScAddress };
-                };
-                const scAddress = withAddress.addressV2?.address ?? withAddress.address;
-                return (
-                    scAddress !== undefined &&
-                    Address.fromScAddress(scAddress).toString() === contractAddress
-                );
+            const result = await simulateAndSignApproval({
+                source,
+                buyerAddress: contractAddress,
+                storeAddress: store.publicKey(),
+                tokenContractId: PUBLIC_NATIVE_TOKEN_CONTRACT,
+                contractId: DEALBOND_CONTRACT_ID,
+                amountXlm: AMOUNT_XLM,
+                deadline,
+                inspectionWindowSeconds: INSPECTION_WINDOW_SECONDS,
+                dealHash: hashBytes,
+                networkPassphrase: PUBLIC_STELLAR_NETWORK_PASSPHRASE,
+                contextRuleIds,
+                simulate: (transaction) => rpc.simulateTransaction(transaction),
+                signAuthEntry: (entry, options) => activeKit.signAuthEntry(entry, options),
+                onReadyToSign: () => {
+                    status = 'Summary confirmed on screen. Approve the passkey prompt to sign it…';
+                },
             });
-            if (!buyerEntry) {
-                throw new Error('Simulation returned no authorization entry for the buyer');
-            }
-
-            status = 'Summary confirmed on screen. Approve the passkey prompt to sign it…';
-            const signed = await kit.signAuthEntry(buyerEntry);
-            signedEntryBytes = signed.toXdr().length;
+            signedEntryBytes = result.signedEntryBytes;
             checks.signed = true;
             status =
                 'Approval signed with the passkey and NOT submitted: no deal opened, ' +
-                'no funds moved. The signature binds the item hash, 10 XLM, the store ' +
-                'destination and the 20% guarantee shown above.';
+                'no funds moved. The signature binds the item, 10 XLM, the store ' +
+                'destination, the deadline, the inspection window and the 20% guarantee shown above.';
         });
     }
 
@@ -271,124 +271,197 @@
     });
 </script>
 
-<main class="mx-auto max-w-3xl space-y-6 p-6">
-    <header class="space-y-2">
-        <h1 class="text-3xl font-bold">DealBond passkey test</h1>
-        <p>
-            Isolated local test, testnet only. This page is not part of the visitor flow, uses no
-            relayer, and the signed approval is never submitted.
-        </p>
-    </header>
+<main class="min-h-screen bg-[#FAF7F2] px-4 py-6 text-[#1F1A17]" style="background-image: none">
+    <div class="mx-auto max-w-3xl space-y-6">
+        <header class="space-y-2">
+            <h1 class="text-3xl font-bold text-stone-900">DealBond passkey test</h1>
+            <p class="text-stone-700">
+                Isolated local test, testnet only. This page is not part of the visitor flow, uses
+                no relayer, and the signed approval is never submitted.
+            </p>
+        </header>
 
-    {#if !isLocal}
-        <section class="card bg-surface-100-900 space-y-2 p-4">
-            <h2 class="text-xl font-bold">Local only</h2>
-            <p>
-                This test only runs on <code>localhost</code>. Run the demo locally and open
-                <code>http://localhost:5173/passkey-test</code>.
+        <section
+            class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950"
+            aria-label="Browser note"
+        >
+            <h2 class="text-base font-bold text-sky-950">Browser note</h2>
+            <p class="mt-1">
+                Chrome is the supported browser for a device passkey and QR code sign-in. Firefox
+                asks for a physical security key on this page instead of a device passkey or QR.
             </p>
         </section>
-    {:else}
-        <section class="card bg-surface-100-900 space-y-3 p-4">
-            <h2 class="text-xl font-bold">1. Disposable account</h2>
-            <p>
-                The prompt must say <strong>DealBond</strong>. Nobody will ask for your PIN,
-                biometrics or any code: the prompt is your device's, on your screen.
-            </p>
-            <label class="label">
-                <span>Passkey name</span>
-                <input class="input" type="text" bind:value={username} />
-            </label>
-            <div class="flex flex-wrap gap-2">
-                <button class="btn preset-filled" onclick={createAccount} disabled={!!busy}>
-                    Create account with passkey
-                </button>
+
+        {#if !isLocal}
+            <section
+                class="rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-sm"
+            >
+                <h2 class="text-xl font-bold text-stone-900">Local only</h2>
+                <p class="mt-2 text-stone-700">
+                    This test only runs on <code class="rounded bg-stone-100 px-1 text-stone-900">
+                        localhost
+                    </code>. Run the demo locally and open
+                    <code class="rounded bg-stone-100 px-1 text-stone-900">
+                        http://localhost:5173/passkey-test
+                    </code>.
+                </p>
+            </section>
+        {:else}
+            <section
+                class="rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-sm"
+            >
+                <h2 class="text-xl font-bold text-stone-900">1. Disposable account</h2>
+                <p class="mt-2 text-stone-700">
+                    The prompt must say <strong class="text-stone-900">DealBond</strong>. Nobody
+                    will ask for your PIN, biometrics or any code: the prompt is your device's, on
+                    your screen.
+                </p>
+                <label class="mt-4 block">
+                    <span class="block text-sm font-semibold text-stone-700">Passkey name</span>
+                    <input
+                        class="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#B3141F] focus:ring-[#B3141F]"
+                        type="text"
+                        bind:value={username}
+                    />
+                </label>
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        class="rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                        onclick={createAccount}
+                        disabled={!!busy}
+                    >
+                        Create account with passkey
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:bg-stone-50 disabled:opacity-60"
+                        onclick={logout}
+                        disabled={!!busy || !contractAddress}
+                    >
+                        Log out
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-xl border border-[#B3141F]/30 bg-white px-4 py-2.5 text-sm font-semibold text-[#B3141F] transition hover:bg-[#B3141F]/5 disabled:opacity-60"
+                        onclick={login}
+                        disabled={!!busy}
+                    >
+                        Log back in with passkey
+                    </button>
+                </div>
+                <p class="mt-4 text-sm break-all text-stone-600">
+                    Disposable deployer: <span class="font-mono text-stone-900">
+                        {deployerAddress}
+                    </span>
+                </p>
+                {#if contractAddress}
+                    <p class="mt-1 text-sm break-all text-stone-600">
+                        Smart account: <span class="font-mono text-stone-900">
+                            {contractAddress}
+                        </span>
+                    </p>
+                {/if}
+                {#if credentialId}
+                    <p class="mt-1 text-sm break-all text-stone-600">
+                        Credential ID: <span class="font-mono text-stone-900">{credentialId}</span>
+                    </p>
+                {/if}
+            </section>
+
+            <section
+                class="rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-sm"
+            >
+                <h2 class="text-xl font-bold text-stone-900">2. Approval summary</h2>
+                <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                    <dt class="font-bold text-stone-600">Item</dt>
+                    <dd class="text-stone-900">{ITEM}</dd>
+                    <dt class="font-bold text-stone-600">Amount</dt>
+                    <dd class="text-stone-900">{AMOUNT_XLM} XLM (testnet)</dd>
+                    <dt class="font-bold text-stone-600">Destination (store)</dt>
+                    <dd class="break-all font-mono text-stone-900">{storeAddress}</dd>
+                    <dt class="font-bold text-stone-600">Delivery deadline</dt>
+                    <dd class="text-stone-900">1 hour after you click Sign</dd>
+                    <dt class="font-bold text-stone-600">Inspection window</dt>
+                    <dd class="text-stone-900">
+                        {INSPECTION_WINDOW_SECONDS / 60} minutes after a timely receipt
+                    </dd>
+                    <dt class="font-bold text-stone-600">Store guarantee</dt>
+                    <dd class="text-stone-900">
+                        {GUARANTEE_XLM} XLM (20% of the amount, locked by the store)
+                    </dd>
+                    <dt class="font-bold text-stone-600">Contract</dt>
+                    <dd class="break-all font-mono text-stone-900">{DEALBOND_CONTRACT_ID}</dd>
+                </dl>
+                <p class="mt-4 text-sm text-stone-700">
+                    Read the summary first, then sign. To test cancellation, start signing and
+                    dismiss the prompt: nothing may be approved, and the error must say exactly
+                    that.
+                </p>
                 <button
-                    class="btn preset-tonal"
-                    onclick={logout}
+                    type="button"
+                    class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                    onclick={signApproval}
                     disabled={!!busy || !contractAddress}
                 >
-                    Log out
+                    Sign this approval with passkey
                 </button>
-                <button class="btn preset-tonal-primary" onclick={login} disabled={!!busy}>
-                    Log back in with passkey
-                </button>
-            </div>
-            <p class="text-sm break-all">Disposable deployer: {deployerAddress}</p>
-            {#if contractAddress}
-                <p class="text-sm break-all">Smart account: {contractAddress}</p>
-            {/if}
-            {#if credentialId}
-                <p class="text-sm break-all">Credential ID: {credentialId}</p>
-            {/if}
-        </section>
+                {#if dealHash}
+                    <p class="mt-3 text-sm break-all text-stone-600">
+                        Deal hash of the summary above:
+                        <span class="font-mono text-stone-900">{dealHash}</span>
+                    </p>
+                {/if}
+                {#if signedEntryBytes !== null}
+                    <p class="mt-2 text-sm text-stone-700">
+                        Signed authorization entry: {signedEntryBytes} bytes, kept in this page only.
+                    </p>
+                {/if}
+            </section>
 
-        <section class="card bg-surface-100-900 space-y-3 p-4">
-            <h2 class="text-xl font-bold">2. Approval summary</h2>
-            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-                <dt class="font-bold">Item</dt>
-                <dd>{ITEM}</dd>
-                <dt class="font-bold">Amount</dt>
-                <dd>{AMOUNT_XLM} XLM (testnet)</dd>
-                <dt class="font-bold">Destination (store)</dt>
-                <dd class="break-all">{storeAddress}</dd>
-                <dt class="font-bold">Store guarantee</dt>
-                <dd>{GUARANTEE_XLM} XLM (20% of the amount, locked by the store)</dd>
-                <dt class="font-bold">Contract</dt>
-                <dd class="break-all">{DEALBOND_CONTRACT_ID}</dd>
-            </dl>
-            <p>
-                Read the summary first, then sign. To test cancellation, start signing and dismiss
-                the prompt: nothing may be approved, and the error must say exactly that.
-            </p>
-            <button
-                class="btn preset-filled"
-                onclick={signApproval}
-                disabled={!!busy || !contractAddress}
+            <section
+                class="rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-sm"
             >
-                Sign this approval with passkey
-            </button>
-            {#if dealHash}
-                <p class="text-sm break-all">Deal hash of the summary above: {dealHash}</p>
-            {/if}
-            {#if signedEntryBytes !== null}
-                <p class="text-sm">
-                    Signed authorization entry: {signedEntryBytes} bytes, kept in this page only.
+                <h2 class="text-xl font-bold text-stone-900">Success criteria</h2>
+                <ul class="mt-3 list-inside list-disc space-y-1 text-sm text-stone-700">
+                    <li>
+                        {checks.created ? '✅' : '⬜'} Account created with a passkey prompt saying DealBond
+                    </li>
+                    <li>
+                        {checks.returned ? '✅' : '⬜'} Logged out and back in with the passkey only
+                    </li>
+                    <li>
+                        {checks.cancelled ? '✅' : '⬜'} A cancelled prompt approved nothing and said
+                        so exactly
+                    </li>
+                    <li>
+                        {checks.signed ? '✅' : '⬜'} Approval signed for exactly the summary shown, never
+                        submitted
+                    </li>
+                </ul>
+                <p class="mt-3 text-sm text-stone-600">
+                    Failure is any of: approval without biometrics/PIN, a prompt with no readable
+                    summary before it, signed values different from the summary, or an error that
+                    does not say exactly what happened. Losing this device without a second signer
+                    means losing this disposable account: there is no recovery screen yet.
                 </p>
-            {/if}
-        </section>
+            </section>
 
-        <section class="card bg-surface-100-900 space-y-3 p-4">
-            <h2 class="text-xl font-bold">Success criteria</h2>
-            <ul class="list-inside list-disc space-y-1">
-                <li>
-                    {checks.created ? '✅' : '⬜'} Account created with a passkey prompt saying DealBond
-                </li>
-                <li>
-                    {checks.returned ? '✅' : '⬜'} Logged out and back in with the passkey only
-                </li>
-                <li>
-                    {checks.cancelled ? '✅' : '⬜'} A cancelled prompt approved nothing and said so exactly
-                </li>
-                <li>
-                    {checks.signed ? '✅' : '⬜'} Approval signed for exactly the summary shown, never
-                    submitted
-                </li>
-            </ul>
-            <p>
-                Failure is any of: approval without biometrics/PIN, a prompt with no readable
-                summary before it, signed values different from the summary, or an error that does
-                not say exactly what happened. Losing this device without a second signer means
-                losing this disposable account: there is no recovery screen yet.
-            </p>
-        </section>
-
-        <section class="card bg-surface-100-900 space-y-2 p-4" aria-live="polite">
-            <h2 class="text-xl font-bold">Status</h2>
-            <p>{busy ? `${busy}…` : status}</p>
-            {#if error}
-                <p class="text-error-500">{error}</p>
-            {/if}
-        </section>
-    {/if}
+            <section
+                class="rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-sm"
+                aria-live="polite"
+            >
+                <h2 class="text-xl font-bold text-stone-900">Status</h2>
+                <p class="mt-2 text-sm text-stone-700">{busy ? `${busy}…` : status}</p>
+                {#if error}
+                    <p
+                        role="alert"
+                        class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+                    >
+                        {error}
+                    </p>
+                {/if}
+            </section>
+        {/if}
+    </div>
 </main>

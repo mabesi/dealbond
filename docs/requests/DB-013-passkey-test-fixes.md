@@ -1,5 +1,11 @@
 # DB-013 — Passkey test page fixes from owner test
 
+Status: done (2026-12-24)
+
+## Claims
+
+- 2026-12-24 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/0027-passkey-test-fixes.md`](../changes/0027-passkey-test-fixes.md). No production publication; VPS, DNS, Caddy and Hostinger were not touched.
+
 ## Origin
 
 Owner test on December 24, 2026. Account creation and login
