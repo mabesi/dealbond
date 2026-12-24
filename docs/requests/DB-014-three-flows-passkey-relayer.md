@@ -1,5 +1,11 @@
 # DB-014 — Three optional flows: simulated, assistants, passkey
 
+Status: done (2026-12-24)
+
+## Claims
+
+- 2026-12-24 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/DB-014-three-flows-passkey-relayer.md`](../changes/DB-014-three-flows-passkey-relayer.md). No production publication; VPS, DNS, Caddy, Hostinger and the public demo were not touched, and no relayer key was placed in the repository.
+
 ## Origin
 
 Owner decision on December 24, 2026, after the passkey test

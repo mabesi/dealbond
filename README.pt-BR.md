@@ -250,8 +250,25 @@ dado pessoal on-chain, só hashes e valores.
   e Português (pt-BR), o inglês continua sendo o padrão na primeira visita
   e a escolha fica guardada no navegador. API, contrato e regras do
   acordo não mudaram; o deploy da demo pública não foi tocado.
+- **Três fluxos na demo: simulado, assistentes reais e aprovação com
+  passkey** (DB-014, [registro da mudança](docs/changes/DB-014-three-flows-passkey-relayer.md)):
+  a aba da demo permite escolher **Cena simulada**, **Assistentes reais**
+  ou **Aprovação com passkey**. O fluxo com passkey cria uma smart
+  account descartável com a passkey do dispositivo, mostra o resumo
+  legível de 10 XLM / garantia de 2 XLM da loja / prazo de 1 hora / janela
+  de inspeção de 2 minutos, assina `open_deal` com a passkey e envia a
+  autorização assinada pela relayer OpenZeppelin. A rota `/api/send` só
+  aceita esse payload assinado do DealBond (mesma origem, checagens
+  estritas de XDR/contrato/termos/assinaturas, limites de taxa e erros
+  exatos em linguagem simples); a chave da relayer fica só no ambiente do
+  servidor. Quando a relayer não está configurada no servidor, a página
+  avisa e para na assinatura, sem fingir que um acordo abriu. O DB-013
+  corrigiu antes a legibilidade da página de teste de passkey, a simulação
+  e os erros exatos. O deploy da demo pública não foi tocado pelo DB-014;
+  colocar a chave da relayer no servidor é o próximo passo do dono.
 - A demo usa carteiras descartáveis de testnet geradas a cada negociação;
-  o login por passkey ainda não está ligado ao fluxo da demo.
+  o fluxo de aprovação com passkey está ligado no repositório e aguarda a
+  publicação no servidor aprovada pelo dono.
 - Resolução de disputa além do acordo mútuo não está implementada: sem
   acordo numa contestação, os fundos ficam travados; arbitragem externa
   segue como roadmap.

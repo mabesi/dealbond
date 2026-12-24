@@ -1,71 +1,175 @@
 import type { RequestHandler } from './$types';
-import { error } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
 
 import { PRIVATE_RELAYER_BASE_URL, PRIVATE_RELAYER_API_KEY } from '$app/env/private';
+import { ABUSE_LIMITS, clientIp, enforceLimits } from '#lib/server/dealbond/abuse.js';
+import { rateLimitError } from '#lib/server/dealbond/api.js';
+import {
+    relayerConfiguredValue,
+    relayerUpstreamFailure,
+    validateRelayerPayload,
+} from '#lib/server/dealbond/relayer.js';
 
 /**
- * Forwards a smart account transaction on to the OpenZeppelin Relayer Channels
- * service.
+ * Protected relayer proxy for the passkey approval flow (DB-014).
  *
- * @remarks
- *
- * The smart account kit POSTs either `{ func, auth }` (a smart contract
- * invocation) or `{ xdr }` (a fully signed envelope) to this endpoint. It
- * deliberately sends no credentials, because it runs in the browser. This route
- * adds the Channels API key and forwards the request on, so the key never
- * leaves the server.
- *
- * If you (as a developer) are using a relayer to submit user transactions to
- * the network, you are opening yourself up to loss of funds if you don't guard
- * _which_ transactions you're sending, or _who_ can send those transactions.
- * You may want to ensure that the transaction is invoking a specific function
- * or contract. Or, if you're tracking which users are registered to your
- * service, you may ensure that it's a known invoker. It's up to you, but you'd
- * likely want to put up _some_ guardrails.
- *
- * In this example template, we only check the request's origin. Don't stop
- * there in production!
+ * GET reports whether the relayer key is configured on this server.
+ * POST accepts only the demo's own signed DealBond open_deal approval
+ * payload (`{ func, auth }`), with same-origin, rate limit, size and XDR
+ * checks. The OpenZeppelin Channels API key stays in the server environment.
  */
-export const POST: RequestHandler = async ({ url, request, fetch }) => {
-    // ensure requests are coming from our own frontend
+function isConfigured(): boolean {
+    return relayerConfiguredValue(PRIVATE_RELAYER_API_KEY, PRIVATE_RELAYER_BASE_URL);
+}
+
+export const GET: RequestHandler = async () => {
+    return json({ ok: true, configured: isConfigured() });
+};
+
+export const POST: RequestHandler = async ({ url, request, fetch, getClientAddress }) => {
     if (request.headers.get('origin') !== url.origin) {
-        error(403, 'hostname mismatch');
+        return json(
+            {
+                ok: false,
+                code: 'FORBIDDEN_ORIGIN',
+                message: 'This route only accepts requests from the DealBond page.',
+            },
+            { status: 403 },
+        );
     }
 
-    // parse the request body and get the transaction details
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== 'object') {
-        error(400, 'request body must be a JSON object');
-    }
-    const { func, auth, xdr }: { func?: string; auth?: string[]; xdr?: string } = body;
+    const limited = enforceLimits([
+        {
+            key: `ip:${clientIp({ getClientAddress })}:relayer-send`,
+            ...ABUSE_LIMITS.relayerSendPerIp,
+        },
+    ]);
+    if (limited) return rateLimitError(limited);
 
-    // Channels takes either a signed transaction envelope, or a host function
-    // plus its auth entries. But, you must never mix the two shapes!
-    if (func && xdr) {
-        error(400, 'request body must contain a transaction OR a function, not both');
-    }
-    if (!func && !xdr) {
-        error(400, 'request body must contain either a function or a transaction');
+    const raw = await request.text();
+    if (raw.length > ABUSE_LIMITS.maxRelayerBodyBytes) {
+        return json(
+            {
+                ok: false,
+                code: 'PAYLOAD_TOO_LARGE',
+                message: `The approval payload is too large. Keep it under ${ABUSE_LIMITS.maxRelayerBodyBytes} bytes.`,
+            },
+            { status: 413 },
+        );
     }
 
-    const params = func ? { func, auth } : { xdr };
-
+    let body: unknown;
     try {
-        const res = await fetch(`${PRIVATE_RELAYER_BASE_URL}/`, {
+        body = JSON.parse(raw);
+    } catch {
+        return json(
+            {
+                ok: false,
+                code: 'INVALID_PAYLOAD_SHAPE',
+                message: 'Send the approval payload as a JSON object.',
+            },
+            { status: 400 },
+        );
+    }
+
+    const validation = validateRelayerPayload(body);
+    if (!validation.ok) {
+        return json(
+            { ok: false, code: validation.code, message: validation.message },
+            { status: validation.status },
+        );
+    }
+
+    if (!isConfigured()) {
+        return json(
+            {
+                ok: false,
+                code: 'RELAYER_NOT_CONFIGURED',
+                message: 'The relayer is not configured on this server, so nothing was submitted.',
+            },
+            { status: 503 },
+        );
+    }
+
+    let res: Response;
+    try {
+        res = await fetch(`${PRIVATE_RELAYER_BASE_URL.trim().replace(/\/+$/, '')}/`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${PRIVATE_RELAYER_API_KEY}`,
             },
-            body: JSON.stringify({ params }),
+            body: JSON.stringify({
+                params: { func: validation.func, auth: validation.auth },
+            }),
+            signal: AbortSignal.timeout(45_000),
         });
-
-        // The kit counts a submission as successful only when the status is ok
-        // and the body carries a top-level `success: true`. Channels already
-        // answers with that `{ success, data }` envelope, so pass it through.
-        return Response.json(await res.json(), { status: res.ok ? 200 : res.status });
-    } catch (err: unknown) {
-        console.error('[send]', err);
-        error(502, err instanceof Error ? err.message : 'relayer submission failed');
+    } catch (err) {
+        console.warn(
+            '[send] relayer request failed:',
+            err instanceof Error ? err.name : 'unknown error',
+        );
+        return json(
+            {
+                ok: false,
+                code: 'RELAYER_UNAVAILABLE',
+                message:
+                    'Could not reach the OpenZeppelin relayer. Nothing was submitted; check the connection and try again.',
+            },
+            { status: 502 },
+        );
     }
+
+    const upstreamText = await res.text().catch(() => '');
+    let upstreamBody: unknown;
+    try {
+        upstreamBody = upstreamText ? JSON.parse(upstreamText) : null;
+    } catch {
+        upstreamBody = null;
+    }
+    const upstreamRecord =
+        upstreamBody && typeof upstreamBody === 'object'
+            ? (upstreamBody as Record<string, unknown>)
+            : null;
+    if (res.ok && upstreamRecord?.success === true) {
+        const data =
+            upstreamRecord.data && typeof upstreamRecord.data === 'object'
+                ? (upstreamRecord.data as Record<string, unknown>)
+                : null;
+        const hash =
+            (typeof data?.hash === 'string' && data.hash) ||
+            (typeof upstreamRecord.hash === 'string' && upstreamRecord.hash) ||
+            '';
+        if (!/^[0-9a-f]{64}$/i.test(hash)) {
+            return json(
+                {
+                    ok: false,
+                    code: 'RELAYER_REJECTED',
+                    message:
+                        'The OpenZeppelin relayer answered without a valid transaction hash. Nothing was submitted.',
+                },
+                { status: 502 },
+            );
+        }
+        return json({
+            ok: true,
+            success: true,
+            data: { ...(data ?? {}), hash },
+        });
+    }
+
+    let failure = relayerUpstreamFailure(res.status, upstreamBody);
+    if (res.ok) {
+        failure = {
+            status: 502,
+            code: 'RELAYER_REJECTED',
+            message:
+                'The OpenZeppelin relayer answered with an unexpected response. Nothing was submitted.',
+        };
+    }
+    console.warn('[send] relayer rejected:', res.status, failure.code);
+    return json(
+        { ok: false, success: false, code: failure.code, message: failure.message },
+        { status: failure.status },
+    );
 };

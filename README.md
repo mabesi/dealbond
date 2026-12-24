@@ -245,8 +245,25 @@ on-chain, only hashes and amounts.
   (pt-BR), English stays the default on a first visit and the choice is
   remembered in the browser. API, contract and deal rules are unchanged;
   the public demo deployment was not touched.
+- **Three demo flows: simulated, real assistants and passkey approval**
+  (DB-014, [change record](docs/changes/DB-014-three-flows-passkey-relayer.md)):
+  the demo tab lets the visitor choose **Simulated scene**, **Real
+  assistants** or **Passkey approval**. The passkey flow creates a
+  disposable smart account with a device passkey, shows the readable
+  10 XLM / 2 XLM store guarantee / 1-hour deadline / 2-minute inspection
+  window summary, signs `open_deal` with the passkey and submits the
+  signed authorization through the OpenZeppelin relayer. The
+  `/api/send` proxy accepts only that signed DealBond approval payload
+  (same origin, strict XDR/contract/terms/signature checks, rate limits
+  and exact plain errors); the relayer key stays in the server
+  environment. When the relayer is not configured on the server, the
+  page says so and stops at the signature without pretending a deal
+  opened. DB-013 fixed the passkey test page readability, simulation and
+  exact errors first. The public demo deployment was not touched by
+  DB-014; placing the relayer key on the server is the owner's next step.
 - The demo uses disposable testnet wallets generated for each
-  negotiation; passkey sign-in is not wired into the demo flow yet.
+  negotiation; the passkey approval flow is wired in the repository and
+  awaits the owner-approved server publication.
 - Dispute resolution beyond mutual agreement is not implemented: with no
   agreement in a contest, funds stay locked; external arbitration remains
   roadmap.

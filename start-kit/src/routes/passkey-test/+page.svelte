@@ -38,6 +38,7 @@
         simulateAndSignApproval,
         type PasskeyTestAction,
     } from '#lib/stellar/passkeyTest.js';
+    import { canonicalPasskeyDeal } from '#lib/dealbond/passkey.js';
     import artifacts from '../../../caatinga.artifacts.json';
 
     const DEALBOND_CONTRACT_ID = artifacts.networks.testnet.contracts.dealbond.contractId;
@@ -197,7 +198,7 @@
             await fundWithFriendbot(store.publicKey(), 'store');
 
             const deadline = Math.floor(Date.now() / 1000) + DEADLINE_SECONDS;
-            const canonical = JSON.stringify({
+            const canonical = canonicalPasskeyDeal({
                 item: ITEM,
                 amountXlm: AMOUNT_XLM,
                 guaranteeXlm: GUARANTEE_XLM,

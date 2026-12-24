@@ -16,6 +16,8 @@ export const ABUSE_LIMITS = {
     ownerListPerIp: { limit: 600, windowMs: 60 * 1000 },
     ownerAssistantsListPerIp: { limit: 300, windowMs: 60 * 1000 },
     ownerActionPerIp: { limit: 60, windowMs: 60 * 1000 },
+    relayerSendPerIp: { limit: 10, windowMs: 60 * 1000 },
+    maxRelayerBodyBytes: 64 * 1024,
 } as const;
 
 type Bucket = { count: number; resetAt: number };

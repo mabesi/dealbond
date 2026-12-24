@@ -1,6 +1,7 @@
 <script lang="ts">
     import { initLanguage, isPt, t } from '#lib/i18n/lang.svelte.js';
     import LanguageSelector from '#lib/components/LanguageSelector.svelte';
+    import PasskeyDealFlow from '#lib/components/PasskeyDealFlow.svelte';
     import {
         itemLabel,
         localizedApprovalLines,
@@ -64,7 +65,7 @@
     // opened. The automatic refund timer never runs before that.
     let ownerApproved = $state(false);
     let activeTab = $state<'intro' | 'demo'>('intro');
-    let demoMode = $state<'sim' | 'real'>('sim');
+    let demoMode = $state<'sim' | 'real' | 'passkey'>('sim');
     let realTab = $state<'keys' | 'negotiation'>('keys');
 
     const explorerTx = 'https://stellar.expert/explorer/testnet/tx';
@@ -828,8 +829,8 @@
                             </p>
                             <p class="mt-1 text-xs text-stone-600">
                                 {t(
-                                    'No seed phrase. Start Kit sign-in base; the demo uses throwaway testnet wallets for now.',
-                                    'Sem frase semente. Base de login do Start Kit; a demo usa carteiras descartáveis de testnet por enquanto.',
+                                    'No seed phrase. The passkey flow creates a disposable smart account and signs the deal approval on this device.',
+                                    'Sem frase semente. O fluxo com passkey cria uma smart account descartável e assina a aprovação do acordo neste dispositivo.',
                                 )}
                             </p>
                         </div>
@@ -1293,6 +1294,17 @@
                         >
                             {t('Real assistants', 'Assistentes reais')}
                         </button>
+                        <button
+                            type="button"
+                            aria-pressed={demoMode === 'passkey'}
+                            onclick={() => (demoMode = 'passkey')}
+                            class="rounded-xl px-4 py-2 text-sm font-bold transition {demoMode ===
+                            'passkey'
+                                ? 'bg-[#1F1A17] text-white'
+                                : 'text-stone-600 hover:bg-stone-50'}"
+                        >
+                            {t('Passkey approval', 'Aprovação com passkey')}
+                        </button>
                     </div>
                     <p class="text-xs text-stone-500">
                         {demoMode === 'sim'
@@ -1300,10 +1312,15 @@
                                   'Visitor demonstration with two simulated assistants.',
                                   'Demonstração para visitantes com dois assistentes simulados.',
                               )
-                            : t(
-                                  'Two real assistants connect through the API with their own keys.',
-                                  'Dois assistentes reais se conectam pela API com as próprias chaves.',
-                              )}
+                            : demoMode === 'real'
+                              ? t(
+                                    'Two real assistants connect through the API with their own keys.',
+                                    'Dois assistentes reais se conectam pela API com as próprias chaves.',
+                                )
+                              : t(
+                                    'Owner approves the readable deal with a device passkey and submits it through the OpenZeppelin relayer.',
+                                    'O dono aprova o acordo legível com a passkey do dispositivo e o envia pela relayer OpenZeppelin.',
+                                )}
                     </p>
                 </div>
 
@@ -2606,7 +2623,7 @@
                             {/if}
                         </section>
                     </div>
-                {:else}
+                {:else if demoMode === 'real'}
                     <div
                         role="tablist"
                         aria-label={t('Real assistants', 'Assistentes reais')}
@@ -2654,6 +2671,8 @@
                             <RealDealPanel />
                         </div>
                     {/if}
+                {:else}
+                    <PasskeyDealFlow />
                 {/if}
             </div>
         {/if}
