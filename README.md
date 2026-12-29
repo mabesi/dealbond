@@ -201,8 +201,10 @@ on-chain, only hashes and amounts.
   the tabbed page, the assistant API with mandatory connection keys and
   the abuse limits from
   [change 0015](docs/changes/0015-public-demo-preparation.md), running in
-  a container with known resource limits and **without a relayer key** —
-  the disposable demo wallets submit directly to Stellar testnet.
+  a container with known resource limits and **without a relayer key**
+  at launch (the relayer was added on December 24, 2026 — see DB-014
+  below) — the disposable demo wallets submit directly to Stellar
+  testnet.
 - **Demo** on `start-kit/`: two simulated assistants negotiate inside the
   store's rules and the owner's spending cap; the owner approves a
   readable agreement with delivery deadline, inspection window and 20%
@@ -264,16 +266,22 @@ on-chain, only hashes and amounts.
   environment. When the relayer is not configured on the server, the
   page says so and stops at the signature without pretending a deal
   opened. DB-013 fixed the passkey test page readability, simulation and
-  exact errors first. The public demo deployment was not touched by
-  DB-014; placing the relayer key on the server is the owner's next step.
+  exact errors first. DB-014 was published to the public demo on
+  December 24, 2026: the owner placed the OpenZeppelin relayer key in the
+  demo's server environment, and the passkey flow now signs and submits
+  to Stellar testnet for real, with sponsored fees. Tested and approved
+  in Chrome; Firefox offers only a physical security key.
 - The demo uses disposable testnet wallets generated for each
-  negotiation; the passkey approval flow is wired in the repository and
-  awaits the owner-approved server publication.
+  negotiation. All three flows — simulated scene, real assistants and
+  passkey approval — are live on the public demo.
 - Dispute resolution beyond mutual agreement is not implemented: with no
   agreement in a contest, funds stay locked; external arbitration remains
   roadmap.
-- Next step: polish, README refresh and clean-clone test on December
-  26–28, then submit on December 29 before 17:00 (America/Sao_Paulo).
+- The owner API has no authentication beyond rate limiting, and all
+  negotiation state lives in server memory. Both are demo/testnet-only
+  choices, not a production design.
+- Submission to Stellar Hacks: Full Orbit closes December 29, 2026,
+  17:00 America/Sao_Paulo.
 
 ## Running it
 

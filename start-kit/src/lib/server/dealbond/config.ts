@@ -17,10 +17,13 @@ export const EXPLORER_URL = 'https://stellar.expert/explorer/testnet/tx';
 const STROOPS_PER_XLM = 10_000_000n;
 export const STROOPS = STROOPS_PER_XLM;
 
-/** Reads the deployed contract id written by Caatinga, never a manual copy. */
+let cachedContractId: string | null = null;
+
+/** Reads and caches the deployed contract id written by Caatinga; @throws {Error} when no artifact has it. */
 export function getContractId(): string {
     const override = process.env.DEALBOND_CONTRACT_ID?.trim();
     if (override) return override;
+    if (cachedContractId) return cachedContractId;
 
     const candidates = [
         resolve(process.cwd(), 'caatinga.artifacts.json'),
@@ -31,7 +34,10 @@ export function getContractId(): string {
         try {
             const artifacts = JSON.parse(readFileSync(file, 'utf8'));
             const id = artifacts?.networks?.testnet?.contracts?.dealbond?.contractId;
-            if (typeof id === 'string' && id.length > 0) return id;
+            if (typeof id === 'string' && id.length > 0) {
+                cachedContractId = id;
+                return id;
+            }
         } catch {
             // try the next candidate
         }

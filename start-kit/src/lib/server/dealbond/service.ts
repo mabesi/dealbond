@@ -1,3 +1,8 @@
+/**
+ * Simulated demo session store and deal orchestrator: holds disposable
+ * wallets and session state in server memory, and runs demo actions against
+ * the DealBond contract. Called by the demo API routes and maintenance.
+ */
 import { createHash, randomUUID } from 'node:crypto';
 import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
@@ -17,6 +22,7 @@ import {
     type NegotiationOutcome,
 } from './negotiation.js';
 import {
+    CONTRACT_ERROR,
     ContractCallError,
     fundDisposableAccount,
     invokeContract,
@@ -92,6 +98,7 @@ function sessionMap(): Map<string, DemoSession> {
     return globalStore.__dealbondSessions;
 }
 
+/** Returns the demo session for an id, or undefined when missing. */
 export function getSession(id: string | undefined): DemoSession | undefined {
     if (!id) return undefined;
     return sessionMap().get(id);
@@ -106,6 +113,7 @@ function saveSession(session: DemoSession): void {
     }
 }
 
+/** @throws {ContractCallError} INVALID_CAP when the spending cap is not a valid positive amount. */
 export function validateCap(capXlm: unknown): number {
     if (typeof capXlm !== 'number' || !Number.isFinite(capXlm)) {
         throw new ContractCallError('INVALID_CAP');
@@ -116,6 +124,7 @@ export function validateCap(capXlm: unknown): number {
     return Math.round(capXlm * 100) / 100;
 }
 
+/** @throws {ContractCallError} INVALID_SCENARIO when the scenario is not one of the demo scenes. */
 export function validateScenario(scenario: unknown): Scenario {
     if (
         scenario !== 'delivered' &&
@@ -150,6 +159,7 @@ export type StartNegotiationResult = {
     };
 };
 
+/** Creates a demo session with disposable wallets; @throws {ContractCallError} on invalid input. */
 export function startNegotiation(capRaw: unknown, scenarioRaw: unknown): StartNegotiationResult {
     const capXlm = validateCap(capRaw);
     const scenario = validateScenario(scenarioRaw);
@@ -241,6 +251,7 @@ function addressScVal(address: string) {
     return new Address(address).toScVal();
 }
 
+/** Locks both sides after explicit owner approval; @throws {ContractCallError} when preconditions fail. */
 export async function approveDeal(
     session: DemoSession,
     approval: { approved?: unknown; scenario?: unknown; capXlm?: unknown } = {},
@@ -252,10 +263,7 @@ export async function approveDeal(
     // Nothing locks without an explicit owner approval of the exact terms
     // shown on screen (scenario and spending cap included).
     if (approval.approved !== true) throw new ContractCallError('OWNER_APPROVAL_REQUIRED');
-    if (
-        approval.scenario !== negotiation.scenario ||
-        approval.capXlm !== negotiation.capXlm
-    ) {
+    if (approval.scenario !== negotiation.scenario || approval.capXlm !== negotiation.capXlm) {
         throw new ContractCallError('APPROVAL_MISMATCH');
     }
 
@@ -347,6 +355,7 @@ export async function approveDeal(
     return buildDealView(session);
 }
 
+/** Records the store's signed receipt; @throws {ContractCallError} when the deal cannot deliver. */
 export async function deliverReceipt(session: DemoSession): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');
@@ -368,9 +377,9 @@ export async function deliverReceipt(session: DemoSession): Promise<DealView> {
     };
     const receiptText = JSON.stringify(receipt);
     const receiptHash = sha256Hex(receiptText);
-    const signature = Buffer.from(
-        session.store.sign(Buffer.from(receiptText, 'utf8')),
-    ).toString('hex');
+    const signature = Buffer.from(session.store.sign(Buffer.from(receiptText, 'utf8'))).toString(
+        'hex',
+    );
 
     const result = await invokeContract({
         method: 'submit_receipt',
@@ -392,6 +401,7 @@ export async function deliverReceipt(session: DemoSession): Promise<DealView> {
     return buildDealView(session);
 }
 
+/** Confirms buyer receipt and releases the locks; @throws {ContractCallError} when not open. */
 export async function confirmReceived(session: DemoSession): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');
@@ -411,6 +421,7 @@ export async function confirmReceived(session: DemoSession): Promise<DealView> {
     return buildDealView(session);
 }
 
+/** Opens a delivery contest with a reason hash; @throws {ContractCallError} when not allowed. */
 export async function contestDelivery(session: DemoSession, reasonRaw: unknown): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');
@@ -436,7 +447,11 @@ export async function contestDelivery(session: DemoSession, reasonRaw: unknown):
     return buildDealView(session);
 }
 
-export async function proposeSplit(session: DemoSession, buyerShareBpsRaw: unknown): Promise<DealView> {
+/** Proposes a mutual split while contested; @throws {ContractCallError} on invalid state or split. */
+export async function proposeSplit(
+    session: DemoSession,
+    buyerShareBpsRaw: unknown,
+): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');
     if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
@@ -465,7 +480,11 @@ export async function proposeSplit(session: DemoSession, buyerShareBpsRaw: unkno
     return buildDealView(session);
 }
 
-export async function acceptSplit(session: DemoSession, buyerShareBpsRaw: unknown): Promise<DealView> {
+/** Accepts the current split proposal; @throws {ContractCallError} on invalid state or split. */
+export async function acceptSplit(
+    session: DemoSession,
+    buyerShareBpsRaw: unknown,
+): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');
     if (deal.status !== 'open') throw new ContractCallError('DEAL_NOT_OPEN');
@@ -507,6 +526,7 @@ export async function acceptSplit(session: DemoSession, buyerShareBpsRaw: unknow
     return buildDealView(session);
 }
 
+/** Claims the silence release after inspection; @throws {ContractCallError} when unavailable. */
 export async function claimInspectionRelease(session: DemoSession): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');
@@ -525,6 +545,7 @@ export async function claimInspectionRelease(session: DemoSession): Promise<Deal
     }
 
     let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
+    // Retry InspectionWindowOpen (11): ledger time can trail wall-clock time, so retrying is correct.
     for (let attempt = 0; attempt < 8; attempt++) {
         try {
             result = await invokeContract({
@@ -534,7 +555,11 @@ export async function claimInspectionRelease(session: DemoSession): Promise<Deal
             });
             break;
         } catch (err) {
-            if (err instanceof ContractCallError && err.contractCode === 11 && attempt < 7) {
+            if (
+                err instanceof ContractCallError &&
+                err.contractCode === CONTRACT_ERROR.INSPECTION_WINDOW_OPEN &&
+                attempt < 7
+            ) {
                 await new Promise((resolve) => setTimeout(resolve, 2000));
                 continue;
             }
@@ -550,6 +575,7 @@ export async function claimInspectionRelease(session: DemoSession): Promise<Deal
     return buildDealView(session);
 }
 
+/** Claims the missed-deadline refund with guarantee; @throws {ContractCallError} when unavailable. */
 export async function claimRefund(session: DemoSession): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');
@@ -564,6 +590,7 @@ export async function claimRefund(session: DemoSession): Promise<DealView> {
     }
 
     let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
+    // Retry DeadlineNotPassed (6): ledger time can trail wall-clock time, so retrying is correct.
     for (let attempt = 0; attempt < 8; attempt++) {
         try {
             result = await invokeContract({
@@ -573,7 +600,11 @@ export async function claimRefund(session: DemoSession): Promise<DealView> {
             });
             break;
         } catch (err) {
-            if (err instanceof ContractCallError && err.contractCode === 6 && attempt < 7) {
+            if (
+                err instanceof ContractCallError &&
+                err.contractCode === CONTRACT_ERROR.DEADLINE_NOT_PASSED &&
+                attempt < 7
+            ) {
                 await new Promise((resolve) => setTimeout(resolve, 2000));
                 continue;
             }
@@ -605,6 +636,7 @@ async function readBalances(session: DemoSession): Promise<BalanceView> {
     };
 }
 
+/** Builds the client deal view; @throws {ContractCallError} when the session has no deal. */
 export async function buildDealView(session: DemoSession): Promise<DealView> {
     const deal = session.deal;
     if (!deal) throw new ContractCallError('NO_DEAL');

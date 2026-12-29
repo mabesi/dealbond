@@ -1,3 +1,7 @@
+<!-- @component
+     Passkey approval flow: owns the disposable smart account, passkey signing
+     and relayer submission state for the third demo flow.
+-->
 <script lang="ts">
     import { onMount } from 'svelte';
     import { Keypair, scValToNative } from '@stellar/stellar-sdk';
@@ -34,6 +38,10 @@
     const DEALBOND_CONTRACT_ID = artifacts.networks.testnet.contracts.dealbond.contractId;
     const DEPLOYER_STORAGE_KEY = 'dealbond-passkey-test-deployer-secret';
     const EXPLORER_TX = 'https://stellar.expert/explorer/testnet/tx';
+    const FRIENDBOT_ATTEMPTS = 20;
+    const FRIENDBOT_INTERVAL_MS = 1500;
+    const CONFIRMATION_ATTEMPTS = 30;
+    const CONFIRMATION_INTERVAL_MS = 1500;
 
     type StatusKey =
         | 'ready'
@@ -200,12 +208,12 @@
                 `Friendbot answered HTTP ${res.status} while funding the disposable ${purpose}. ${outcome}`,
             );
         }
-        for (let attempt = 0; attempt < 20; attempt++) {
+        for (let attempt = 0; attempt < FRIENDBOT_ATTEMPTS; attempt++) {
             try {
                 await rpc.getAccount(publicKey);
                 return;
             } catch {
-                await new Promise((resolve) => setTimeout(resolve, 1500));
+                await new Promise((resolve) => setTimeout(resolve, FRIENDBOT_INTERVAL_MS));
             }
         }
         throw new PasskeyTestError(
@@ -291,7 +299,7 @@
     }
 
     async function waitForTransaction(hash: string): Promise<'SUCCESS' | 'FAILED' | 'TIMEOUT'> {
-        for (let attempt = 0; attempt < 30; attempt++) {
+        for (let attempt = 0; attempt < CONFIRMATION_ATTEMPTS; attempt++) {
             try {
                 const result = await rpc.getTransaction(hash);
                 if (result.status === 'SUCCESS') {
@@ -312,7 +320,7 @@
             } catch {
                 // keep polling
             }
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await new Promise((resolve) => setTimeout(resolve, CONFIRMATION_INTERVAL_MS));
         }
         return 'TIMEOUT';
     }
@@ -428,7 +436,7 @@
                 );
             }
             throw new PasskeyTestError(
-                'The relayer accepted the approval, but Stellar testnet did not confirm it within 45 seconds. Check the transaction link before trying again.',
+                `The relayer accepted the approval, but Stellar testnet did not confirm it within ${(CONFIRMATION_ATTEMPTS * CONFIRMATION_INTERVAL_MS) / 1000} seconds. Check the transaction link before trying again.`,
             );
         });
     }

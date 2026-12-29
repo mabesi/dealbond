@@ -1,3 +1,9 @@
+/**
+ * Real-assistant negotiation store and orchestrator: holds negotiations,
+ * proposals and conversation events in server memory, and executes owner and
+ * assistant actions against the DealBond contract. Called by API routes and
+ * maintenance cleanup.
+ */
 import { createHash, randomUUID } from 'node:crypto';
 import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
@@ -23,6 +29,7 @@ import {
 } from './config.js';
 import { canonicalDeal } from './negotiation.js';
 import {
+    CONTRACT_ERROR,
     ContractCallError,
     fundDisposableAccount,
     invokeContract,
@@ -201,7 +208,10 @@ function addressScVal(address: string) {
     return new Address(address).toScVal();
 }
 
-export function effectiveStatus(n: RealNegotiation, nowSec = Math.floor(Date.now() / 1000)): RealNegotiationStatus {
+export function effectiveStatus(
+    n: RealNegotiation,
+    nowSec = Math.floor(Date.now() / 1000),
+): RealNegotiationStatus {
     if (
         n.phase === 'negotiating' ||
         n.phase === 'declined' ||
@@ -238,12 +248,24 @@ function modeOf(modes: SubmissionMode[]): 'sponsored' | 'direct' | 'mixed' | nul
 
 function linksOf(tx: RealDeal['tx']): RealDealView['links'] {
     const links: RealDealView['links'] = {};
-    for (const key of ['open', 'receipt', 'release', 'inspectionRelease', 'refund', 'contest', 'splitPropose', 'splitSettle', 'contestAccept', 'contestWithdraw'] as const) {
+    for (const key of [
+        'open',
+        'receipt',
+        'release',
+        'inspectionRelease',
+        'refund',
+        'contest',
+        'splitPropose',
+        'splitSettle',
+        'contestAccept',
+        'contestWithdraw',
+    ] as const) {
         if (tx[key]) links[key] = `${EXPLORER_URL}/${tx[key]}`;
     }
     return links;
 }
 
+/** Builds the client negotiation view, including the deployed contract id. */
 export function toRealView(n: RealNegotiation): RealNegotiationView {
     const status = effectiveStatus(n);
     const contractId = getContractId();
@@ -311,27 +333,48 @@ function requireParticipant(n: RealNegotiation, assistant: { id: string; role: s
     const isStore = assistant.role === 'store' && n.storeAssistantId === assistant.id;
     const canJoin = assistant.role === 'store' && n.storeAssistantId === null;
     if (!isBuyer && !isStore && !canJoin) {
-        throw new AssistantError('NOT_PARTICIPANT', 'This assistant is not part of this negotiation.', 403);
+        throw new AssistantError(
+            'NOT_PARTICIPANT',
+            'This assistant is not part of this negotiation.',
+            403,
+        );
     }
 }
 
 // ---------------------------------------------------------------------------
-// Assistant-facing operations (DB-004)
+// Assistant-facing operations
 // ---------------------------------------------------------------------------
 
+/** Opens a buyer negotiation in server memory; @throws {AssistantError} on role, input or open-limit failure. */
 export function createNegotiation(
     assistant: { id: string; name: string; role: string },
     body: { item?: unknown; spendingCapXlm?: unknown },
 ): RealNegotiationView {
     if (assistant.role !== 'buyer') {
-        throw new AssistantError('WRONG_ROLE', 'Only a buyer assistant can open a negotiation.', 403);
+        throw new AssistantError(
+            'WRONG_ROLE',
+            'Only a buyer assistant can open a negotiation.',
+            403,
+        );
     }
-    if (typeof body?.item !== 'string' || body.item.trim().length < 1 || body.item.trim().length > 120) {
-        throw new AssistantError('INVALID_ITEM', 'item must be a non-empty text up to 120 characters.', 422);
+    if (
+        typeof body?.item !== 'string' ||
+        body.item.trim().length < 1 ||
+        body.item.trim().length > 120
+    ) {
+        throw new AssistantError(
+            'INVALID_ITEM',
+            'item must be a non-empty text up to 120 characters.',
+            422,
+        );
     }
     const cap = parsePositiveMoney(body.spendingCapXlm, 'INVALID_SPENDING_CAP', 'spendingCapXlm');
     if (cap > 10_000) {
-        throw new AssistantError('INVALID_SPENDING_CAP', 'spendingCapXlm must be at most 10,000 XLM.', 422);
+        throw new AssistantError(
+            'INVALID_SPENDING_CAP',
+            'spendingCapXlm must be at most 10,000 XLM.',
+            422,
+        );
     }
     const nowMs = Date.now();
     const openCount = [...store().values()].filter((n) => {
@@ -379,27 +422,52 @@ export function createNegotiation(
     return toRealView(n);
 }
 
+/** Joins a store assistant with its rules; @throws {AssistantError} on role, state or rule failure. */
 export function joinNegotiation(
     assistant: { id: string; name: string; role: string },
     negotiationId: string,
     body: { rules?: Partial<Record<keyof RealStoreRules, unknown>> },
 ): RealNegotiationView {
     if (assistant.role !== 'store') {
-        throw new AssistantError('WRONG_ROLE', 'Only a store assistant can join with store rules.', 403);
+        throw new AssistantError(
+            'WRONG_ROLE',
+            'Only a store assistant can join with store rules.',
+            403,
+        );
     }
     const n = requireNegotiation(negotiationId);
     if (n.phase !== 'negotiating') {
-        throw new AssistantError('INVALID_STATE', 'This negotiation is no longer open for joining.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'This negotiation is no longer open for joining.',
+            409,
+        );
     }
     if (n.storeAssistantId !== null) {
-        throw new AssistantError('ALREADY_JOINED', 'A store assistant has already joined this negotiation.', 409);
+        throw new AssistantError(
+            'ALREADY_JOINED',
+            'A store assistant has already joined this negotiation.',
+            409,
+        );
     }
     const raw = body?.rules;
     if (!raw || typeof raw !== 'object') {
-        throw new AssistantError('INVALID_STORE_RULES', 'Send the store rules as a "rules" object.', 422);
+        throw new AssistantError(
+            'INVALID_STORE_RULES',
+            'Send the store rules as a "rules" object.',
+            422,
+        );
     }
-    const listPriceXlm = parsePositiveMoney(raw.listPriceXlm, 'INVALID_STORE_RULES', 'rules.listPriceXlm');
-    const floorPriceXlm = parsePositiveMoney(raw.floorPriceXlm, 'INVALID_STORE_RULES', 'rules.floorPriceXlm');
+    const listPriceXlm = parsePositiveMoney(
+        raw.listPriceXlm,
+        'INVALID_STORE_RULES',
+        'rules.listPriceXlm',
+    );
+    const floorPriceXlm = parsePositiveMoney(
+        raw.floorPriceXlm,
+        'INVALID_STORE_RULES',
+        'rules.floorPriceXlm',
+    );
     if (floorPriceXlm > listPriceXlm) {
         throw new AssistantError(
             'INVALID_STORE_RULES',
@@ -462,6 +530,7 @@ export function joinNegotiation(
     return toRealView(n);
 }
 
+/** Records an assistant proposal or refusal; @throws {AssistantError} on participation, state or rule failure. */
 export function postProposal(
     assistant: { id: string; name: string; role: string },
     negotiationId: string,
@@ -470,10 +539,18 @@ export function postProposal(
     const n = requireNegotiation(negotiationId);
     requireParticipant(n, assistant);
     if (n.phase !== 'negotiating') {
-        throw new AssistantError('INVALID_STATE', 'Proposals are closed: the deal is no longer negotiating.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'Proposals are closed: the deal is no longer negotiating.',
+            409,
+        );
     }
     if (!n.storeAssistantId || !n.rules) {
-        throw new AssistantError('STORE_NOT_JOINED', 'The store assistant has not joined with its rules yet.', 409);
+        throw new AssistantError(
+            'STORE_NOT_JOINED',
+            'The store assistant has not joined with its rules yet.',
+            409,
+        );
     }
     const priceXlm = parsePositiveMoney(body?.priceXlm, 'INVALID_PROPOSAL', 'priceXlm');
     const deadlineSeconds = parseDeadlineSeconds(body?.deadlineSeconds);
@@ -527,6 +604,7 @@ export function postProposal(
     return toRealView(n);
 }
 
+/** Accepts the other side's proposal and creates the deal; @throws {AssistantError} when not allowed. */
 export function acceptProposal(
     assistant: { id: string; name: string; role: string },
     negotiationId: string,
@@ -535,17 +613,29 @@ export function acceptProposal(
     const n = requireNegotiation(negotiationId);
     requireParticipant(n, assistant);
     if (n.phase !== 'negotiating') {
-        throw new AssistantError('INVALID_STATE', 'This negotiation is no longer negotiating.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'This negotiation is no longer negotiating.',
+            409,
+        );
     }
     if (!n.storeAssistantId || !n.rules) {
-        throw new AssistantError('STORE_NOT_JOINED', 'The store assistant has not joined with its rules yet.', 409);
+        throw new AssistantError(
+            'STORE_NOT_JOINED',
+            'The store assistant has not joined with its rules yet.',
+            409,
+        );
     }
     if (typeof body?.proposalId !== 'string') {
         throw new AssistantError('PROPOSAL_NOT_FOUND', 'Send the proposalId to accept.', 422);
     }
     const proposal = n.proposals.find((p) => p.id === body.proposalId);
     if (!proposal) {
-        throw new AssistantError('PROPOSAL_NOT_FOUND', 'Proposal not found in this negotiation.', 404);
+        throw new AssistantError(
+            'PROPOSAL_NOT_FOUND',
+            'Proposal not found in this negotiation.',
+            404,
+        );
     }
     if (proposal.by === assistant.role) {
         const message =
@@ -612,18 +702,18 @@ export function acceptProposal(
         balances: null,
         declinedAt: null,
     };
-    addConversationEvent(
-        n,
-        'accepted',
-        assistant.role as 'buyer' | 'store',
-        assistant.name,
-        { priceXlm: proposal.priceXlm, deadlineSeconds: proposal.deadlineSeconds },
-    );
+    addConversationEvent(n, 'accepted', assistant.role as 'buyer' | 'store', assistant.name, {
+        priceXlm: proposal.priceXlm,
+        deadlineSeconds: proposal.deadlineSeconds,
+    });
     save(n);
     return toRealView(n);
 }
 
-export function listNegotiationsForAssistant(assistant: { id: string; role: string }): RealNegotiationView[] {
+export function listNegotiationsForAssistant(assistant: {
+    id: string;
+    role: string;
+}): RealNegotiationView[] {
     return [...store().values()]
         .filter((n) => {
             if (assistant.role === 'buyer') return n.buyerAssistantId === assistant.id;
@@ -636,6 +726,7 @@ export function listNegotiationsForAssistant(assistant: { id: string; role: stri
         .map(toRealView);
 }
 
+/** Returns one negotiation for a participant; @throws {AssistantError} when missing or not a participant. */
 export function getNegotiationForAssistant(
     assistant: { id: string; role: string },
     negotiationId: string,
@@ -652,6 +743,7 @@ export function listAllNegotiations(): RealNegotiationView[] {
         .map(toRealView);
 }
 
+/** Returns one negotiation view; @throws {AssistantError} when the negotiation is missing. */
 export function getRealNegotiationView(negotiationId: string): RealNegotiationView {
     return toRealView(requireNegotiation(negotiationId));
 }
@@ -685,30 +777,44 @@ async function submitReceiptAndUpdate(
     } else {
         addConversationEvent(n, 'receipt', 'store', n.storeName, {
             priceXlm: deal.priceXlm,
-            message: 'Recorded the signed delivery receipt after the deadline; no inspection window started.',
+            message:
+                'Recorded the signed delivery receipt after the deadline; no inspection window started.',
         });
     }
     save(n);
     return toRealView(n);
 }
 
+/** Submits the store receipt hash on-chain; @throws {AssistantError} on role, state or deadline failure. */
 export async function recordReceipt(
     assistant: { id: string; role: string },
     negotiationId: string,
 ): Promise<RealNegotiationView> {
     const n = requireNegotiation(negotiationId);
     if (assistant.role !== 'store' || n.storeAssistantId !== assistant.id) {
-        throw new AssistantError('WRONG_ROLE', 'Only the store assistant in this negotiation can record the receipt.', 403);
+        throw new AssistantError(
+            'WRONG_ROLE',
+            'Only the store assistant in this negotiation can record the receipt.',
+            403,
+        );
     }
     const deal = n.deal;
     if (!deal || n.phase !== 'locked') {
-        throw new AssistantError('INVALID_STATE', 'A receipt can only be recorded while the escrow is locked and waiting for delivery.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'A receipt can only be recorded while the escrow is locked and waiting for delivery.',
+            409,
+        );
     }
     if (Math.floor(Date.now() / 1000) > deal.deadline) {
         throw new AssistantError('DEADLINE_PASSED', 'The delivery deadline has passed.', 409);
     }
     if (deal.receiptHash) {
-        throw new AssistantError('RECEIPT_ALREADY_RECORDED', 'A receipt was already recorded for this deal.', 409);
+        throw new AssistantError(
+            'RECEIPT_ALREADY_RECORDED',
+            'A receipt was already recorded for this deal.',
+            409,
+        );
     }
     if (deal.contractDealId === null) {
         throw new AssistantError('INVALID_STATE', 'The escrow is not open yet.', 409);
@@ -733,7 +839,7 @@ export async function recordReceipt(
 }
 
 // ---------------------------------------------------------------------------
-// Owner-facing operations (DB-006)
+// Owner-facing operations
 // ---------------------------------------------------------------------------
 
 async function refreshBalances(n: RealNegotiation, deal: RealDeal): Promise<void> {
@@ -752,6 +858,7 @@ async function refreshBalances(n: RealNegotiation, deal: RealDeal): Promise<void
     };
 }
 
+/** Locks both sides after owner approval; @throws {AssistantError} on approval, state or funding failure. */
 export async function ownerApprove(
     negotiationId: string,
     approval: { approved?: unknown; dealHash?: unknown },
@@ -765,7 +872,11 @@ export async function ownerApprove(
         );
     }
     if (n.phase !== 'awaiting_approval' || !n.deal) {
-        throw new AssistantError('INVALID_STATE', 'This negotiation is not waiting for owner approval.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'This negotiation is not waiting for owner approval.',
+            409,
+        );
     }
     if (approval.dealHash !== n.deal.dealHash) {
         throw new AssistantError(
@@ -804,7 +915,6 @@ export async function ownerApprove(
 
     const deal = n.deal;
     const priceStroops = xlmToStroops(deal.priceXlm);
-    const guaranteeStroops = xlmToStroops(deal.guaranteeXlm);
     const result = await invokeContract({
         method: 'open_deal',
         args: [
@@ -821,7 +931,11 @@ export async function ownerApprove(
     });
     const dealId = Number(result.retval);
     if (!Number.isInteger(dealId) || dealId <= 0) {
-        throw new AssistantError('SUBMIT_FAILED', 'The opened deal id could not be read. Please try again.', 502);
+        throw new AssistantError(
+            'SUBMIT_FAILED',
+            'The opened deal id could not be read. Please try again.',
+            502,
+        );
     }
     deal.contractDealId = dealId;
     deal.tx.open = result.hash;
@@ -836,6 +950,7 @@ export async function ownerApprove(
     return toRealView(n);
 }
 
+/** Opens a delivery contest inside the inspection window; @throws {AssistantError} when not allowed. */
 export async function ownerContestDelivery(
     negotiationId: string,
     reasonRaw: unknown,
@@ -843,7 +958,11 @@ export async function ownerContestDelivery(
     const n = requireNegotiation(negotiationId);
     if (!n.deal) throw new AssistantError('NO_DEAL', 'There is no open deal yet.', 409);
     if (n.phase === 'contested') {
-        throw new AssistantError('CONTEST_ALREADY_OPEN', 'This delivery is already contested.', 409);
+        throw new AssistantError(
+            'CONTEST_ALREADY_OPEN',
+            'This delivery is already contested.',
+            409,
+        );
     }
     const deal = n.deal;
     if (deal.receiptAt === null || deal.inspectionEndsAt === null) {
@@ -853,7 +972,10 @@ export async function ownerContestDelivery(
             409,
         );
     }
-    if (effectiveStatus(n) === 'inspection_ended' || Math.floor(Date.now() / 1000) > deal.inspectionEndsAt) {
+    if (
+        effectiveStatus(n) === 'inspection_ended' ||
+        Math.floor(Date.now() / 1000) > deal.inspectionEndsAt
+    ) {
         throw new AssistantError(
             'CONTEST_WINDOW_CLOSED',
             'The inspection window has ended, so the delivery can no longer be contested.',
@@ -861,14 +983,26 @@ export async function ownerContestDelivery(
         );
     }
     if (n.phase !== 'receipt_recorded') {
-        throw new AssistantError('INVALID_STATE', 'This deal is not inside an open inspection window.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'This deal is not inside an open inspection window.',
+            409,
+        );
     }
     if (typeof reasonRaw !== 'string') {
-        throw new AssistantError('INVALID_CONTEST_REASON', 'Describe the problem with the delivery in a short sentence (up to 300 characters).', 422);
+        throw new AssistantError(
+            'INVALID_CONTEST_REASON',
+            'Describe the problem with the delivery in a short sentence (up to 300 characters).',
+            422,
+        );
     }
     const reason = reasonRaw.trim();
     if (reason.length < 1 || reason.length > 300) {
-        throw new AssistantError('INVALID_CONTEST_REASON', 'Describe the problem with the delivery in a short sentence (up to 300 characters).', 422);
+        throw new AssistantError(
+            'INVALID_CONTEST_REASON',
+            'Describe the problem with the delivery in a short sentence (up to 300 characters).',
+            422,
+        );
     }
     const reasonHash = sha256Hex(reason);
     const result = await invokeContract({
@@ -890,10 +1024,15 @@ export async function ownerContestDelivery(
     return toRealView(n);
 }
 
+/** Accepts the contest and refunds the buyer; @throws {AssistantError} when no contest is open. */
 export async function ownerAcceptContest(negotiationId: string): Promise<RealNegotiationView> {
     const n = requireNegotiation(negotiationId);
     if (!n.deal || n.phase !== 'contested') {
-        throw new AssistantError('CONTEST_NOT_OPEN', 'There is no contest open for this deal.', 409);
+        throw new AssistantError(
+            'CONTEST_NOT_OPEN',
+            'There is no contest open for this deal.',
+            409,
+        );
     }
     const deal = n.deal;
     const result = await invokeContract({
@@ -914,10 +1053,15 @@ export async function ownerAcceptContest(negotiationId: string): Promise<RealNeg
     return toRealView(n);
 }
 
+/** Withdraws the contest and releases to the store; @throws {AssistantError} when no contest is open. */
 export async function ownerWithdrawContest(negotiationId: string): Promise<RealNegotiationView> {
     const n = requireNegotiation(negotiationId);
     if (!n.deal || n.phase !== 'contested') {
-        throw new AssistantError('CONTEST_NOT_OPEN', 'There is no contest open for this deal.', 409);
+        throw new AssistantError(
+            'CONTEST_NOT_OPEN',
+            'There is no contest open for this deal.',
+            409,
+        );
     }
     const deal = n.deal;
     const result = await invokeContract({
@@ -939,6 +1083,7 @@ export async function ownerWithdrawContest(negotiationId: string): Promise<RealN
     return toRealView(n);
 }
 
+/** Proposes a mutual split while contested; @throws {AssistantError} on participation, state or split failure. */
 export async function proposeSplit(
     assistant: { id: string; role: string },
     negotiationId: string,
@@ -947,11 +1092,19 @@ export async function proposeSplit(
     const n = requireNegotiation(negotiationId);
     requireParticipant(n, assistant);
     if (!n.deal || n.phase !== 'contested') {
-        throw new AssistantError('CONTEST_NOT_OPEN', 'There is no contest open for this deal.', 409);
+        throw new AssistantError(
+            'CONTEST_NOT_OPEN',
+            'There is no contest open for this deal.',
+            409,
+        );
     }
     const bps = body?.buyerShareBps;
     if (typeof bps !== 'number' || !Number.isInteger(bps) || bps < 0 || bps > 10_000) {
-        throw new AssistantError('INVALID_SPLIT', 'buyerShareBps must be a whole number between 0 and 10000.', 422);
+        throw new AssistantError(
+            'INVALID_SPLIT',
+            'buyerShareBps must be a whole number between 0 and 10000.',
+            422,
+        );
     }
     const deal = n.deal;
     const role = assistant.role as 'buyer' | 'store';
@@ -959,21 +1112,32 @@ export async function proposeSplit(
     const proposerAddress = signer.publicKey();
     const result = await invokeContract({
         method: 'propose_split',
-        args: [u64(deal.contractDealId!), addressScVal(proposerAddress), nativeToScVal(bps, { type: 'u32' })],
+        args: [
+            u64(deal.contractDealId!),
+            addressScVal(proposerAddress),
+            nativeToScVal(bps, { type: 'u32' }),
+        ],
         source: signer,
     });
     deal.splitBps = bps;
     deal.splitProposedBy = role;
     deal.tx.splitPropose = result.hash;
     deal.modes.push(result.mode);
-    addConversationEvent(n, 'split_proposed', role, assistant.role === 'buyer' ? n.buyerName : n.storeName, {
-        priceXlm: deal.priceXlm,
-        message: `${role === 'buyer' ? 'Buyer' : 'Store'} assistant proposed a split: ${bps / 100}% of the amount to the buyer, remainder plus the guarantee to the store.`,
-    });
+    addConversationEvent(
+        n,
+        'split_proposed',
+        role,
+        assistant.role === 'buyer' ? n.buyerName : n.storeName,
+        {
+            priceXlm: deal.priceXlm,
+            message: `${role === 'buyer' ? 'Buyer' : 'Store'} assistant proposed a split: ${bps / 100}% of the amount to the buyer, remainder plus the guarantee to the store.`,
+        },
+    );
     save(n);
     return toRealView(n);
 }
 
+/** Accepts the latest split proposal; @throws {AssistantError} on participation, state or split failure. */
 export async function acceptSplit(
     assistant: { id: string; role: string },
     negotiationId: string,
@@ -982,11 +1146,19 @@ export async function acceptSplit(
     const n = requireNegotiation(negotiationId);
     requireParticipant(n, assistant);
     if (!n.deal || n.phase !== 'contested') {
-        throw new AssistantError('CONTEST_NOT_OPEN', 'There is no contest open for this deal.', 409);
+        throw new AssistantError(
+            'CONTEST_NOT_OPEN',
+            'There is no contest open for this deal.',
+            409,
+        );
     }
     const bps = body?.buyerShareBps;
     if (typeof bps !== 'number' || !Number.isInteger(bps) || bps < 0 || bps > 10_000) {
-        throw new AssistantError('INVALID_SPLIT', 'buyerShareBps must be a whole number between 0 and 10000.', 422);
+        throw new AssistantError(
+            'INVALID_SPLIT',
+            'buyerShareBps must be a whole number between 0 and 10000.',
+            422,
+        );
     }
     const deal = n.deal;
     if (deal.splitBps === null || deal.splitProposedBy === null) {
@@ -994,16 +1166,28 @@ export async function acceptSplit(
     }
     const role = assistant.role as 'buyer' | 'store';
     if (deal.splitProposedBy === role) {
-        throw new AssistantError('CANNOT_ACCEPT_OWN_SPLIT', 'The side that proposed the split cannot accept its own proposal.', 422);
+        throw new AssistantError(
+            'CANNOT_ACCEPT_OWN_SPLIT',
+            'The side that proposed the split cannot accept its own proposal.',
+            422,
+        );
     }
     if (bps !== deal.splitBps) {
-        throw new AssistantError('STALE_SPLIT_PROPOSAL', 'That split proposal is no longer the current one. Accept the latest proposal instead.', 409);
+        throw new AssistantError(
+            'STALE_SPLIT_PROPOSAL',
+            'That split proposal is no longer the current one. Accept the latest proposal instead.',
+            409,
+        );
     }
     const signer = role === 'buyer' ? n.buyer : n.store;
     const accepterAddress = signer.publicKey();
     const result = await invokeContract({
         method: 'accept_split',
-        args: [u64(deal.contractDealId!), addressScVal(accepterAddress), nativeToScVal(bps, { type: 'u32' })],
+        args: [
+            u64(deal.contractDealId!),
+            addressScVal(accepterAddress),
+            nativeToScVal(bps, { type: 'u32' }),
+        ],
         source: signer,
     });
     const priceStroops = xlmToStroops(deal.priceXlm);
@@ -1027,10 +1211,15 @@ export async function acceptSplit(
     return toRealView(n);
 }
 
+/** Declines an unopened deal; @throws {AssistantError} when it is not awaiting approval. */
 export function ownerDecline(negotiationId: string): RealNegotiationView {
     const n = requireNegotiation(negotiationId);
     if (n.phase !== 'awaiting_approval' || !n.deal) {
-        throw new AssistantError('INVALID_STATE', 'This negotiation is not waiting for owner approval.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'This negotiation is not waiting for owner approval.',
+            409,
+        );
     }
     n.phase = 'declined';
     n.deal.declinedAt = Date.now();
@@ -1042,6 +1231,7 @@ export function ownerDecline(negotiationId: string): RealNegotiationView {
     return toRealView(n);
 }
 
+/** Confirms receipt inside the inspection window; @throws {AssistantError} on state, window or contest failure. */
 export async function ownerConfirm(negotiationId: string): Promise<RealNegotiationView> {
     const n = requireNegotiation(negotiationId);
     if (n.phase === 'contested') {
@@ -1085,13 +1275,15 @@ export async function ownerConfirm(negotiationId: string): Promise<RealNegotiati
     deal.modes.push(result.mode);
     addConversationEvent(n, 'owner_confirmed', 'owner', null, {
         priceXlm: deal.priceXlm,
-        message: 'Owner confirmed "received" inside the inspection window and released the payment; the guarantee returned to the store.',
+        message:
+            'Owner confirmed "received" inside the inspection window and released the payment; the guarantee returned to the store.',
     });
     await refreshBalances(n, deal);
     save(n);
     return toRealView(n);
 }
 
+/** Claims the refund after the deadline; @throws {AssistantError} on state, receipt or claim failure. */
 export async function ownerRefund(negotiationId: string): Promise<RealNegotiationView> {
     const n = requireNegotiation(negotiationId);
     if (!n.deal) {
@@ -1112,7 +1304,11 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
         );
     }
     if (n.phase !== 'locked') {
-        throw new AssistantError('INVALID_STATE', 'This deal is already closed, so there is nothing to refund.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'This deal is already closed, so there is nothing to refund.',
+            409,
+        );
     }
     const deal = n.deal;
     const now = Math.floor(Date.now() / 1000);
@@ -1120,6 +1316,7 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
         await new Promise((resolve) => setTimeout(resolve, (deal.deadline + 2 - now) * 1000));
     }
     let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
+    // Retry DeadlineNotPassed (6): ledger time can trail wall-clock time, so retrying is correct.
     for (let attempt = 0; attempt < 8; attempt++) {
         try {
             result = await invokeContract({
@@ -1129,7 +1326,11 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
             });
             break;
         } catch (err) {
-            if (err instanceof ContractCallError && err.contractCode === 6 && attempt < 7) {
+            if (
+                err instanceof ContractCallError &&
+                err.contractCode === CONTRACT_ERROR.DEADLINE_NOT_PASSED &&
+                attempt < 7
+            ) {
                 await new Promise((resolve) => setTimeout(resolve, 2000));
                 continue;
             }
@@ -1137,7 +1338,11 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
         }
     }
     if (!result) {
-        throw new AssistantError('SUBMIT_FAILED', 'The refund could not be claimed right now. Please try again.', 502);
+        throw new AssistantError(
+            'SUBMIT_FAILED',
+            'The refund could not be claimed right now. Please try again.',
+            502,
+        );
     }
     n.phase = 'refunded';
     deal.tx.refund = result.hash;
@@ -1151,6 +1356,7 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
     return toRealView(n);
 }
 
+/** Claims the inspection silence release; @throws {AssistantError} on state, window or claim failure. */
 export async function ownerInspectionRelease(negotiationId: string): Promise<RealNegotiationView> {
     const n = requireNegotiation(negotiationId);
     if (!n.deal) {
@@ -1165,10 +1371,18 @@ export async function ownerInspectionRelease(negotiationId: string): Promise<Rea
         );
     }
     if (n.phase !== 'receipt_recorded') {
-        throw new AssistantError('INVALID_STATE', 'There is no inspection window waiting to end for this deal.', 409);
+        throw new AssistantError(
+            'INVALID_STATE',
+            'There is no inspection window waiting to end for this deal.',
+            409,
+        );
     }
     if (deal.receiptAt === null || deal.inspectionEndsAt === null) {
-        throw new AssistantError('INSPECTION_RELEASE_UNAVAILABLE', 'No timely receipt started an inspection window.', 409);
+        throw new AssistantError(
+            'INSPECTION_RELEASE_UNAVAILABLE',
+            'No timely receipt started an inspection window.',
+            409,
+        );
     }
     const inspectionEndsAt = deal.inspectionEndsAt;
     const now = Math.floor(Date.now() / 1000);
@@ -1176,6 +1390,7 @@ export async function ownerInspectionRelease(negotiationId: string): Promise<Rea
         await new Promise((resolve) => setTimeout(resolve, (inspectionEndsAt + 2 - now) * 1000));
     }
     let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
+    // Retry InspectionWindowOpen (11): ledger time can trail wall-clock time, so retrying is correct.
     for (let attempt = 0; attempt < 8; attempt++) {
         try {
             result = await invokeContract({
@@ -1185,7 +1400,11 @@ export async function ownerInspectionRelease(negotiationId: string): Promise<Rea
             });
             break;
         } catch (err) {
-            if (err instanceof ContractCallError && err.contractCode === 11 && attempt < 7) {
+            if (
+                err instanceof ContractCallError &&
+                err.contractCode === CONTRACT_ERROR.INSPECTION_WINDOW_OPEN &&
+                attempt < 7
+            ) {
                 await new Promise((resolve) => setTimeout(resolve, 2000));
                 continue;
             }
@@ -1193,7 +1412,11 @@ export async function ownerInspectionRelease(negotiationId: string): Promise<Rea
         }
     }
     if (!result) {
-        throw new AssistantError('SUBMIT_FAILED', 'The inspection release could not be claimed right now. Please try again.', 502);
+        throw new AssistantError(
+            'SUBMIT_FAILED',
+            'The inspection release could not be claimed right now. Please try again.',
+            502,
+        );
     }
     n.phase = 'released';
     deal.buyerReceived = false;
@@ -1208,17 +1431,23 @@ export async function ownerInspectionRelease(negotiationId: string): Promise<Rea
     return toRealView(n);
 }
 
+/** Lets the buyer assistant claim the refund; @throws {AssistantError} when not the buyer assistant. */
 export function buyerAssistantRefund(
     assistant: { id: string; role: string },
     negotiationId: string,
 ): Promise<RealNegotiationView> {
     const n = requireNegotiation(negotiationId);
     if (assistant.role !== 'buyer' || n.buyerAssistantId !== assistant.id) {
-        throw new AssistantError('WRONG_ROLE', 'Only the buyer assistant in this negotiation can claim the refund.', 403);
+        throw new AssistantError(
+            'WRONG_ROLE',
+            'Only the buyer assistant in this negotiation can claim the refund.',
+            403,
+        );
     }
     return ownerRefund(negotiationId);
 }
 
+/** Lets a deal participant claim the inspection release; @throws {AssistantError} when not a participant. */
 export function assistantInspectionRelease(
     assistant: { id: string; role: string },
     negotiationId: string,
@@ -1227,7 +1456,11 @@ export function assistantInspectionRelease(
     const isBuyer = assistant.role === 'buyer' && n.buyerAssistantId === assistant.id;
     const isStore = assistant.role === 'store' && n.storeAssistantId === assistant.id;
     if (!isBuyer && !isStore) {
-        throw new AssistantError('NOT_PARTICIPANT', 'This assistant is not part of this negotiation.', 403);
+        throw new AssistantError(
+            'NOT_PARTICIPANT',
+            'This assistant is not part of this negotiation.',
+            403,
+        );
     }
     return ownerInspectionRelease(negotiationId);
 }

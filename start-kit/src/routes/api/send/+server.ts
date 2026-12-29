@@ -11,7 +11,7 @@ import {
 } from '#lib/server/dealbond/relayer.js';
 
 /**
- * Protected relayer proxy for the passkey approval flow (DB-014).
+ * Protected relayer proxy for the passkey approval flow.
  *
  * GET reports whether the relayer key is configured on this server.
  * POST accepts only the demo's own signed DealBond open_deal approval

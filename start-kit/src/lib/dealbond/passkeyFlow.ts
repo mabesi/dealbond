@@ -98,6 +98,7 @@ export type BuildSignedPasskeyApprovalParams = {
  * entry with the passkey and signs the store account entry with the disposable
  * store keypair. Returns the signed `{func, auth}` payload for /api/send; the
  * transaction is only built and signed here, never submitted.
+ * @throws {PasskeyTestError} when simulation or the required authorization entries fail.
  */
 export async function buildSignedPasskeyApproval(
     params: BuildSignedPasskeyApprovalParams,

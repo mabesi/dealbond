@@ -1,3 +1,7 @@
+<!-- @component
+     Main DealBond demo page: owns the simulated, real-assistant and passkey
+     mode tabs, negotiation state and the owner approval/action controls.
+-->
 <script lang="ts">
     import { initLanguage, isPt, t } from '#lib/i18n/lang.svelte.js';
     import LanguageSelector from '#lib/components/LanguageSelector.svelte';
@@ -47,17 +51,27 @@
         approval: ApprovalView | null;
     };
 
+    type DemoBusy =
+        | 'negotiating'
+        | 'approving'
+        | 'delivering'
+        | 'confirming'
+        | 'contesting'
+        | 'split-proposing'
+        | 'split-accepting'
+        | 'inspection-releasing'
+        | 'claiming';
+
     let capXlm = $state<number>(DEFAULT_SPEND_CAP_XLM);
     let capInput = $state<string>(String(DEFAULT_SPEND_CAP_XLM));
     let scenario = $state<Scenario>('delivered');
 
     let outcome = $state<NegotiationResponse['outcome'] | null>(null);
     let approval = $state<ApprovalView | null>(null);
-    let addresses = $state<{ buyer: string; store: string } | null>(null);
     let deal = $state<DealView | null>(null);
 
     let error = $state<string | null>(null);
-    let busy = $state<string | null>(null);
+    let busy = $state<DemoBusy | null>(null);
     let now = $state<number>(Math.floor(Date.now() / 1000));
     let autoClaimAttempted = $state(false);
     let autoInspectionAttempted = $state(false);
@@ -72,6 +86,9 @@
     const explorerContract = 'https://stellar.expert/explorer/testnet/contract';
     const SIM_STEP_INTERVAL_MS = 3000;
     const SIM_DIALOGUE_INTERVAL_MS = 3000;
+    const SIM_TICK_MS = 500;
+    // Small margin for clock skew between browser and ledger time before claiming.
+    const CLAIM_MARGIN_SECONDS = 2;
     let autoPacingTimer: ReturnType<typeof setTimeout> | null = null;
     let dialogueTimers: ReturnType<typeof setTimeout>[] = [];
     let autoNotBefore = 0;
@@ -150,7 +167,7 @@
                 !autoClaimAttempted &&
                 !busy &&
                 Date.now() >= autoNotBefore &&
-                now >= deal.deadline + 2
+                now >= deal.deadline + CLAIM_MARGIN_SECONDS
             ) {
                 autoClaimAttempted = true;
                 void claimRefund();
@@ -165,12 +182,12 @@
                 !autoInspectionAttempted &&
                 !busy &&
                 Date.now() >= autoNotBefore &&
-                now >= deal.inspectionEndsAt + 2
+                now >= deal.inspectionEndsAt + CLAIM_MARGIN_SECONDS
             ) {
                 autoInspectionAttempted = true;
                 void claimInspectionRelease();
             }
-        }, 500);
+        }, SIM_TICK_MS);
         return () => {
             clearInterval(timer);
             clearAutoPacing();
@@ -298,7 +315,6 @@
         resetDialoguePacing();
         outcome = null;
         approval = null;
-        addresses = null;
         error = null;
     }
 
@@ -346,7 +362,6 @@
         }
         outcome = res.outcome ?? null;
         approval = res.approval ?? null;
-        addresses = res.addresses ?? null;
         startDialoguePacing(res.outcome?.messages.length ?? 0);
     }
 
@@ -508,7 +523,6 @@
         deal = null;
         outcome = null;
         approval = null;
-        addresses = null;
         error = null;
         autoClaimAttempted = false;
         autoInspectionAttempted = false;
@@ -1658,7 +1672,7 @@
                                         </span>
                                     </div>
                                     <div class="mt-4 space-y-3">
-                                        {#each messages.slice(0, visibleMessageCount) as message}
+                                        {#each messages.slice(0, visibleMessageCount) as message (`${message.from}:${message.text}`)}
                                             <div
                                                 class="flex {message.from === 'buyer'
                                                     ? 'justify-end'
@@ -1892,7 +1906,7 @@
                                     <div
                                         class="mt-4 space-y-2 text-sm leading-relaxed text-stone-700"
                                     >
-                                        {#each approvalLines as line}
+                                        {#each approvalLines as line (line)}
                                             <p>{line}</p>
                                         {/each}
                                     </div>
@@ -2145,7 +2159,7 @@
                                                 'Na testnet Stellar — links de transações ao vivo',
                                             )}
                                         </p>
-                                        {#each txLabels as item}
+                                        {#each txLabels as item (item.key)}
                                             {#if deal.tx[item.key]}
                                                 <a
                                                     href="{explorerTx}/{deal.tx[item.key]}"
@@ -2702,7 +2716,7 @@
                                                     'Transações na testnet Stellar',
                                                 )}
                                             </p>
-                                            {#each txLabels as item}
+                                            {#each txLabels as item (item.key)}
                                                 {#if deal.tx[item.key]}
                                                     <a
                                                         href="{explorerTx}/{deal.tx[item.key]}"

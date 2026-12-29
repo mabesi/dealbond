@@ -1,4 +1,4 @@
-/** Shared terms for the passkey approval flow (DB-013/DB-014). */
+/** Shared terms for the passkey approval flow. */
 
 import {
     PASSKEY_TEST_AMOUNT_XLM,

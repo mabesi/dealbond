@@ -7,6 +7,7 @@ const globalStore = globalThis as unknown as {
     __dealbondMaintenance?: ReturnType<typeof setInterval>;
 };
 
+/** Runs all in-memory cleanup routines and returns how many entries each removed. */
 export function runCleanup(now = Date.now()): {
     assistants: number;
     negotiations: number;
@@ -23,12 +24,15 @@ export function runCleanup(now = Date.now()): {
 export function ensureMaintenanceStarted(): void {
     if (globalStore.__dealbondMaintenance) return;
     runCleanup();
-    globalStore.__dealbondMaintenance = setInterval(() => {
-        try {
-            runCleanup();
-        } catch (err) {
-            console.error('[dealbond] cleanup failed:', err);
-        }
-    }, 10 * 60 * 1000);
+    globalStore.__dealbondMaintenance = setInterval(
+        () => {
+            try {
+                runCleanup();
+            } catch (err) {
+                console.error('[dealbond] cleanup failed:', err);
+            }
+        },
+        10 * 60 * 1000,
+    );
     globalStore.__dealbondMaintenance.unref?.();
 }

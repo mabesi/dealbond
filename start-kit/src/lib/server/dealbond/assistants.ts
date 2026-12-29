@@ -49,15 +49,21 @@ function generateKey(): string {
     return `dbk_${randomBytes(24).toString('base64url')}`;
 }
 
+/** @throws {AssistantError} INVALID_NAME when the name is missing or outside 1–60 characters. */
 export function validateAssistantName(name: unknown): string {
-    if (typeof name !== 'string') throw new AssistantError('INVALID_NAME', 'Enter an assistant name.');
+    if (typeof name !== 'string')
+        throw new AssistantError('INVALID_NAME', 'Enter an assistant name.');
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 60) {
-        throw new AssistantError('INVALID_NAME', 'Assistant name must be between 1 and 60 characters.');
+        throw new AssistantError(
+            'INVALID_NAME',
+            'Assistant name must be between 1 and 60 characters.',
+        );
     }
     return trimmed;
 }
 
+/** @throws {AssistantError} INVALID_ROLE when the role is not buyer or store. */
 export function validateAssistantRole(role: unknown): AssistantRole {
     if (role !== 'buyer' && role !== 'store') {
         throw new AssistantError('INVALID_ROLE', 'Choose the role buyer or store.');
@@ -77,11 +83,10 @@ function toSummary(assistant: Assistant): RealAssistantSummary {
 }
 
 export function listAssistants(): RealAssistantSummary[] {
-    return [...store().byId.values()]
-        .sort((a, b) => a.createdAt - b.createdAt)
-        .map(toSummary);
+    return [...store().byId.values()].sort((a, b) => a.createdAt - b.createdAt).map(toSummary);
 }
 
+/** Creates an assistant with one raw key returned once; @throws {AssistantError} on invalid input. */
 export function createAssistant(
     nameRaw: unknown,
     roleRaw: unknown,
@@ -105,7 +110,11 @@ export function createAssistant(
     return { assistant: toSummary(assistant), key };
 }
 
-export function regenerateAssistantKey(assistantId: string): { assistant: RealAssistantSummary; key: string } {
+/** Replaces an assistant's key; @throws {AssistantError} ASSISTANT_NOT_FOUND when missing. */
+export function regenerateAssistantKey(assistantId: string): {
+    assistant: RealAssistantSummary;
+    key: string;
+} {
     const assistant = store().byId.get(assistantId);
     if (!assistant) throw new AssistantError('ASSISTANT_NOT_FOUND', 'Assistant not found.', 404);
     if (assistant.keyHash) store().byKeyHash.delete(assistant.keyHash);
@@ -118,6 +127,7 @@ export function regenerateAssistantKey(assistantId: string): { assistant: RealAs
     return { assistant: toSummary(assistant), key };
 }
 
+/** Revokes an assistant's key; @throws {AssistantError} ASSISTANT_NOT_FOUND when missing. */
 export function revokeAssistant(assistantId: string): RealAssistantSummary {
     const assistant = store().byId.get(assistantId);
     if (!assistant) throw new AssistantError('ASSISTANT_NOT_FOUND', 'Assistant not found.', 404);
@@ -128,6 +138,7 @@ export function revokeAssistant(assistantId: string): RealAssistantSummary {
     return toSummary(assistant);
 }
 
+/** Resolves an active connection key; @throws {AssistantError} MISSING_KEY or INVALID_KEY. */
 export function authenticateAssistant(authorizationHeader: string | null): Assistant {
     if (!authorizationHeader) {
         throw new AssistantError(
@@ -169,7 +180,9 @@ export function pruneAssistants(now = Date.now()): number {
         const staleRevoked =
             !assistant.active && assistant.revokedAt !== null && now - assistant.revokedAt > hour;
         const neverUsed =
-            assistant.active && assistant.lastUsedAt === null && now - assistant.createdAt > 24 * hour;
+            assistant.active &&
+            assistant.lastUsedAt === null &&
+            now - assistant.createdAt > 24 * hour;
         if (staleRevoked || neverUsed) {
             if (assistant.keyHash) s.byKeyHash.delete(assistant.keyHash);
             s.byId.delete(id);

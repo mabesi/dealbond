@@ -24,6 +24,12 @@ export const server = new rpc.Server(RPC_URL);
 
 export type SubmissionMode = 'sponsored' | 'direct';
 
+/** Contract error codes used by wait-and-retry loops, matching contracts/dealbond/src/lib.rs. */
+export const CONTRACT_ERROR = {
+    DEADLINE_NOT_PASSED: 6,
+    INSPECTION_WINDOW_OPEN: 11,
+} as const;
+
 export class ContractCallError extends Error {
     readonly contractCode: number | null;
 
@@ -44,7 +50,12 @@ function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function withRetry<T>(fn: () => Promise<T>, attempts = 12, delayMs = 1500): Promise<T> {
+/** Retries an async read up to the given attempts; rethrows the last error if all fail. */
+export async function withRetry<T>(
+    fn: () => Promise<T>,
+    attempts = 12,
+    delayMs = 1500,
+): Promise<T> {
     let lastError: unknown;
     for (let i = 0; i < attempts; i++) {
         try {
@@ -168,6 +179,7 @@ type RawAuthEntry = {
  * Simulates, signs (including extra Soroban auth entries), submits and waits
  * for a contract invocation. The transaction source signs the envelope; any
  * other required address signs its own auth entry.
+ * @throws {ContractCallError} on simulation, signing or submission failure.
  */
 export async function invokeContract({
     method,
@@ -230,7 +242,7 @@ export async function invokeContract({
     return { ...submitted, retval };
 }
 
-/** Reads a token balance (in stroops) through a simulation-only call. */
+/** Reads a token balance (in stroops) through a simulation-only call; @throws {ContractCallError} when unreadable. */
 export async function readTokenBalance(address: string): Promise<bigint> {
     const transaction = new TransactionBuilder(
         new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0'),

@@ -1,4 +1,4 @@
-import { brandAsset, FAVICON_32 } from "#lib/server/brand-assets";
-import type { RequestHandler } from "./$types";
+import { brandAsset, FAVICON_32 } from '#lib/server/brand-assets.js';
+import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = () => brandAsset(FAVICON_32, "image/png");
+export const GET: RequestHandler = () => brandAsset(FAVICON_32, 'image/png');

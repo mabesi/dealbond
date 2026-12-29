@@ -1,8 +1,12 @@
+<!-- @component
+     Owner panel for real-assistant negotiations: owns the polling state,
+     conversation history, readable approval and owner settlement actions.
+-->
 <script lang="ts">
     import { isPt, t } from '#lib/i18n/lang.svelte.js';
     import { itemLabel, translateRealError } from '#lib/i18n/translate.js';
     import { onMount } from 'svelte';
-    import FileCheck from '@lucide/svelte/icons/file-check';
+    import { SvelteSet } from 'svelte/reactivity';
     import PackageCheck from '@lucide/svelte/icons/package-check';
     import Clock from '@lucide/svelte/icons/clock';
     import Radio from '@lucide/svelte/icons/radio';
@@ -17,17 +21,29 @@
         RealStoreRules,
     } from '#lib/dealbond/real.js';
 
+    type OwnerAction =
+        | 'approve'
+        | 'decline'
+        | 'confirm'
+        | 'refund'
+        | 'inspection-release'
+        | 'contest'
+        | 'accept-contest'
+        | 'withdraw-contest';
+
+    const REAL_POLL_MS = 1200;
+
     let negotiations = $state<RealNegotiationView[]>([]);
     let selectedId = $state<string | null>(null);
     let error = $state<{ code: string | null; message: string } | null>(null);
-    let busy = $state<string | null>(null);
+    let busy = $state<OwnerAction | null>(null);
     let now = $state<number>(Math.floor(Date.now() / 1000));
     let pollCount = $state(0);
     let contestReasonInput = $state<string>(STORE_RULES.contestDemoReason);
 
     let lastTopId: string | null = null;
-    const autoRefundTried = new Set<string>();
-    const autoInspectionTried = new Set<string>();
+    const autoRefundTried = new SvelteSet<string>();
+    const autoInspectionTried = new SvelteSet<string>();
 
     const selected = $derived(
         negotiations.find((n) => n.id === selectedId) ?? negotiations[0] ?? null,
@@ -256,7 +272,7 @@
         const timer = setInterval(() => {
             now = Math.floor(Date.now() / 1000);
             void poll();
-        }, 1200);
+        }, REAL_POLL_MS);
         return () => clearInterval(timer);
     });
 
@@ -270,18 +286,7 @@
         selectedId = view.id;
     }
 
-    async function act(
-        id: string,
-        action:
-            | 'approve'
-            | 'decline'
-            | 'confirm'
-            | 'refund'
-            | 'inspection-release'
-            | 'contest'
-            | 'accept-contest'
-            | 'withdraw-contest',
-    ) {
+    async function act(id: string, action: OwnerAction) {
         if (busy) return;
         error = null;
         busy = action;
@@ -1060,8 +1065,9 @@
                                     'Na testnet Stellar — links de transações ao vivo',
                                 )}
                             </p>
-                            {#each linkLabels as item}
+                            {#each linkLabels as item (item.key)}
                                 {#if d.links[item.key]}
+                                    <!-- eslint-disable svelte/no-navigation-without-resolve -->
                                     <a
                                         href={d.links[item.key]}
                                         target="_blank"
@@ -1070,6 +1076,7 @@
                                     >
                                         {item.label} ↗
                                     </a>
+                                    <!-- eslint-enable svelte/no-navigation-without-resolve -->
                                 {/if}
                             {/each}
                         </div>

@@ -1,6 +1,6 @@
 /**
- * Basic abuse limits for the public demo (DB-008). In-memory fixed-window
- * counters per IP and per connection key; no personal data is stored.
+ * Basic abuse limits for the public demo. In-memory fixed-window counters
+ * per IP and per connection key; no personal data is stored.
  */
 
 export const ABUSE_LIMITS = {
@@ -38,6 +38,7 @@ export type RateLimitResult = {
     retryAfterSeconds: number;
 };
 
+/** Consumes one hit from a fixed-window bucket and reports whether it is allowed. */
 export function checkRateLimit(
     bucketKey: string,
     limit: number,
@@ -87,6 +88,7 @@ export function clientIp(event: { getClientAddress: () => string }): string {
     }
 }
 
+/** Removes expired rate-limit buckets from the in-memory store. */
 export function pruneRateLimits(now = Date.now()): void {
     const map = buckets();
     for (const [key, bucket] of map) {

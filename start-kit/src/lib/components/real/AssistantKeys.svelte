@@ -1,3 +1,7 @@
+<!-- @component
+     Assistant key manager: owns the list of connection keys, creation form
+     and the one-time key reveal for the real-assistant flow.
+-->
 <script lang="ts">
     import { isPt, t } from '#lib/i18n/lang.svelte.js';
     import { translateRealError } from '#lib/i18n/translate.js';
@@ -13,7 +17,8 @@
     let assistants = $state<RealAssistantSummary[]>([]);
     let name = $state('');
     let role = $state<AssistantRole>('buyer');
-    let busy = $state<string | null>(null);
+    // Busy tracks either the create action or the assistant id being changed.
+    let busy = $state<'create' | (string & {}) | null>(null);
     let error = $state<string | null>(null);
     let newKey = $state<{ assistant: RealAssistantSummary; key: string } | null>(null);
     let copied = $state(false);

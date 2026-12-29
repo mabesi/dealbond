@@ -206,8 +206,9 @@ dado pessoal on-chain, só hashes e valores.
   obrigatórias e os limites contra abuso da
   [mudança 0015](docs/changes/0015-public-demo-preparation.md), rodando
   em container com limites de recursos conhecidos e **sem chave de
-  relayer** — as carteiras descartáveis da demo enviam direto para a
-  testnet Stellar.
+  relayer** no lançamento (o relayer entrou em 24 de dezembro de 2026 —
+  ver DB-014 abaixo) — as carteiras descartáveis da demo enviam direto
+  para a testnet Stellar.
 - **Demo** em `start-kit/`: dois assistentes simulados negociam dentro das
   regras da loja e do teto de gasto do dono; o dono aprova um acordo
   legível com prazo de entrega, janela de inspeção e garantia de 20%; os
@@ -269,17 +270,22 @@ dado pessoal on-chain, só hashes e valores.
   servidor. Quando a relayer não está configurada no servidor, a página
   avisa e para na assinatura, sem fingir que um acordo abriu. O DB-013
   corrigiu antes a legibilidade da página de teste de passkey, a simulação
-  e os erros exatos. O deploy da demo pública não foi tocado pelo DB-014;
-  colocar a chave da relayer no servidor é o próximo passo do dono.
-- A demo usa carteiras descartáveis de testnet geradas a cada negociação;
-  o fluxo de aprovação com passkey está ligado no repositório e aguarda a
-  publicação no servidor aprovada pelo dono.
+  e os erros exatos. O DB-014 foi publicado na demo pública em 24 de
+  dezembro de 2026: o dono colocou a chave do relayer da OpenZeppelin no
+  ambiente do servidor da demo, e o fluxo com passkey agora assina e envia
+  para a testnet da Stellar de verdade, com taxas patrocinadas. Testado e
+  aprovado no Chrome; no Firefox só aparece chave de segurança física.
+- A demo usa carteiras descartáveis da testnet geradas para cada
+  negociação. Os três fluxos — cena simulada, assistentes reais e
+  aprovação com passkey — estão ao vivo na demo pública.
 - Resolução de disputa além do acordo mútuo não está implementada: sem
   acordo numa contestação, os fundos ficam travados; arbitragem externa
   segue como roadmap.
-- Próximo passo: polimento, revisão do README e teste de clone limpo em
-  26–28 de dezembro, depois submeter em 29 de dezembro antes das 17h
-  (horário de Brasília).
+- A API do dono não tem autenticação além do limite de requisições, e
+  todo o estado das negociações fica na memória do servidor. Ambas são
+  escolhas só da demo/testnet, não um desenho de produção.
+- A submissão ao Stellar Hacks: Full Orbit fecha em 29 de dezembro de
+  2026, às 17h de Brasília.
 
 ## Como rodar
 

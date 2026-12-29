@@ -1,6 +1,12 @@
 # DB-017 — README refresh and safe clean-code pass
 
-Status: ready to execute. Scope is deliberately small: documentation truth
+Status: done (2026-12-28)
+
+## Claims
+
+- 2026-12-28 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/DB-017-readme-refresh-and-safe-cleanup.md`](../changes/DB-017-readme-refresh-and-safe-cleanup.md). No production publication; VPS, DNS, Caddy, Hostinger and the public demo were not touched. Repository work only; the owner reviews and publishes.
+
+Scope is deliberately small: documentation truth
 plus mechanical, behavior-preserving cleanup in code we added. The NearX
 start-kit template is out of scope — do not refactor template files
 (`ConnectButtons/*`, `ui/*`, `UserState`, `stellar/*`, `toaster`,
