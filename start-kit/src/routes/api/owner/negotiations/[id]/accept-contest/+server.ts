@@ -3,7 +3,7 @@ import { json } from '@sveltejs/kit';
 
 import { apiError, rateLimitError } from '#lib/server/dealbond/api.js';
 import { ABUSE_LIMITS, clientIp, enforceLimits } from '#lib/server/dealbond/abuse.js';
-import { ownerAcceptContest } from '#lib/server/dealbond/real.js';
+import { ownerAcceptContest } from '#lib/server/dealbond/real-negotiations.js';
 
 export const POST: RequestHandler = async (event) => {
     try {

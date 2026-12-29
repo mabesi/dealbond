@@ -1,6 +1,6 @@
 <!-- @component
-     Main DealBond demo page: owns the simulated, real-assistant and passkey
-     mode tabs, negotiation state and the owner approval/action controls.
+     DealBond landing page and demo shell: owns the landing, mode tabs and
+     simulated flow, plus the owner approval and action controls.
 -->
 <script lang="ts">
     import { initLanguage, isPt, t } from '#lib/i18n/lang.svelte.js';

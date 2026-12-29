@@ -1,6 +1,12 @@
 # DB-019 — Visible clean-code pass, priority 1
 
-Status: ready to execute. Hard deadline context: no code change is
+Status: done (2026-12-28)
+
+## Claims
+
+- 2026-12-28 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/DB-019-visible-cleanup-priority-1.md`](../changes/DB-019-visible-cleanup-priority-1.md). No behavior change, no test edit beyond renamed import paths, no deploy; VPS, DNS, Caddy, Hostinger and the public demo were not touched.
+
+Hard deadline context: no code change is
 allowed after the hackathon submission closes (December 29, 2026, 17:00
 America/Sao_Paulo), so this block is deliberately limited to the most
 visible, lowest-impact items from the clean-code audit. Everything here

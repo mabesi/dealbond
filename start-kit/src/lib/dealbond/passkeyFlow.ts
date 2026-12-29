@@ -11,16 +11,16 @@ import { Api } from '@stellar/stellar-sdk/rpc';
 import {
     PASSKEY_DEAL_AMOUNT_XLM,
     PASSKEY_DEAL_INSPECTION_WINDOW_SECONDS,
+    PasskeyError,
 } from '#lib/dealbond/passkey.js';
 import {
-    PasskeyTestError,
     buildOpenDealTransaction,
     extractBuyerAuthEntry,
     simulationFailureMessage,
     simulationRequestFailureMessage,
 } from '#lib/stellar/passkeyTest.js';
 
-export class RelayerRequestError extends PasskeyTestError {
+export class RelayerRequestError extends PasskeyError {
     readonly code: string;
 
     constructor(code: string, message: string) {
@@ -98,7 +98,7 @@ export type BuildSignedPasskeyApprovalParams = {
  * entry with the passkey and signs the store account entry with the disposable
  * store keypair. Returns the signed `{func, auth}` payload for /api/send; the
  * transaction is only built and signed here, never submitted.
- * @throws {PasskeyTestError} when simulation or the required authorization entries fail.
+ * @throws {PasskeyError} when simulation or the required authorization entries fail.
  */
 export async function buildSignedPasskeyApproval(
     params: BuildSignedPasskeyApprovalParams,
@@ -122,17 +122,17 @@ export async function buildSignedPasskeyApproval(
     try {
         simulation = await params.simulate(transaction);
     } catch (err) {
-        throw new PasskeyTestError(simulationRequestFailureMessage(err));
+        throw new PasskeyError(simulationRequestFailureMessage(err));
     }
 
     if (!Api.isSimulationSuccess(simulation) || !simulation.result) {
-        throw new PasskeyTestError(simulationFailureMessage(simulation));
+        throw new PasskeyError(simulationFailureMessage(simulation));
     }
     const buyerEntry = extractBuyerAuthEntry(simulation, params.buyerAddress);
     const authEntries = simulation.result.auth ?? [];
     const storeEntry = authEntries.find((entry) => authEntryAddress(entry) === params.storeAddress);
     if (!storeEntry) {
-        throw new PasskeyTestError(
+        throw new PasskeyError(
             `The simulation returned no authorization entry for the store account ${params.storeAddress}. Nothing was signed or submitted.`,
         );
     }
@@ -141,7 +141,7 @@ export async function buildSignedPasskeyApproval(
         return address !== params.buyerAddress && address !== params.storeAddress;
     });
     if (unexpected) {
-        throw new PasskeyTestError(
+        throw new PasskeyError(
             'The simulation returned an unexpected authorization entry. Nothing was signed or submitted.',
         );
     }
@@ -178,7 +178,7 @@ export async function buildSignedPasskeyApproval(
     const signedEntries = authEntries.map((entry) => {
         const address = authEntryAddress(entry);
         if (!address || !signedByAddress.has(address)) {
-            throw new PasskeyTestError(
+            throw new PasskeyError(
                 'The simulation returned an unexpected authorization entry. Nothing was signed or submitted.',
             );
         }

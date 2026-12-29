@@ -105,8 +105,8 @@ next to the existing pacing constants, same values:
 Server side, same rule:
 
 - Contract error codes `6` and `11` in the wait-and-retry loops
-  (`real.ts` audit lines 1122–1139 and 1178–1195; `service.ts` audit
-  lines 526–543 and 566–583) → a named constant object, e.g.
+  (`real-negotiations.ts` audit lines 1122–1139 and 1178–1195;
+  `demo-negotiations.ts` audit lines 526–543 and 566–583) → a named constant object, e.g.
   `CONTRACT_ERROR = { DEADLINE_NOT_PASSED: 6, ... }`, using the real
   contract error names from `contracts/dealbond/src/lib.rs`. Add a
   one-line comment at each loop: which error is being waited out and why
@@ -150,7 +150,8 @@ Adopt this standard for our code and apply the header part now:
 - Server/client TS modules: one `/** ... */` header stating the module's
   responsibility, the state it holds, and who calls it. Models:
   `abuse.ts:1-4`, `rules.ts:1`. Add the missing headers to
-  `src/lib/server/dealbond/api.ts`, `real.ts` and `service.ts`.
+  `src/lib/server/dealbond/api.ts`, `real-negotiations.ts` and
+  `demo-negotiations.ts`.
 - Exported functions with side effects, preconditions or thrown errors get
   a short JSDoc (`@throws` where it throws a typed error). Pure obvious
   functions need none. Do not add `@param` that repeats the type.
@@ -158,7 +159,7 @@ Adopt this standard for our code and apply the header part now:
   `PasskeyDealFlow.svelte`, `AssistantKeys.svelte`): add a 2–4 line
   `<!-- @component ... -->` header stating what the component owns.
 - Remove dated task references in comments (e.g. `DB-004` in
-  `real.ts` audit line 320); a reference may stay only if it points to a
+  `real-negotiations.ts` audit line 320); a reference may stay only if it points to a
   decision document.
 - No commented-out code, no TODO without owner and deadline.
 

@@ -6,7 +6,7 @@ import {
     getRealNegotiationView,
     joinNegotiation,
     postProposal,
-} from '#lib/server/dealbond/real.js';
+} from '#lib/server/dealbond/real-negotiations.js';
 
 describe('full negotiation conversation', () => {
     it('records opening, rules, refusals, proposals and acceptance in order', () => {

@@ -1,6 +1,6 @@
 <!-- @component
-     Assistant key manager: owns the list of connection keys, creation form
-     and the one-time key reveal for the real-assistant flow.
+     Assistant key management: owns the connection key list, creation form
+     and one-time key reveal for the real-assistant flow.
 -->
 <script lang="ts">
     import { isPt, t } from '#lib/i18n/lang.svelte.js';

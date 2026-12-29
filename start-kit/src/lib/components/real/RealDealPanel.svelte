@@ -1,6 +1,6 @@
 <!-- @component
-     Owner panel for real-assistant negotiations: owns the polling state,
-     conversation history, readable approval and owner settlement actions.
+     Real-assistant flow panel: owns the owner polling state, conversation
+     history, readable approval and owner settlement actions.
 -->
 <script lang="ts">
     import { isPt, t } from '#lib/i18n/lang.svelte.js';

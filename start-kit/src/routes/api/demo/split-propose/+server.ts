@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import { json } from '@sveltejs/kit';
 
-import { proposeSplit, getSession } from '#lib/server/dealbond/service.js';
+import { proposeSplit, getSession } from '#lib/server/dealbond/demo-negotiations.js';
 import { humanMessage } from '#lib/server/dealbond/errors.js';
 import { ContractCallError } from '#lib/server/dealbond/stellar.js';
 

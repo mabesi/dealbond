@@ -1,6 +1,6 @@
 <!-- @component
      Passkey approval flow: owns the disposable smart account, passkey signing
-     and relayer submission state for the third demo flow.
+     and relayer submission state.
 -->
 <script lang="ts">
     import { onMount } from 'svelte';
@@ -23,15 +23,12 @@
         PASSKEY_DEAL_GUARANTEE_XLM,
         PASSKEY_DEAL_INSPECTION_WINDOW_SECONDS,
         PASSKEY_DEAL_ITEM,
+        PasskeyError,
         canonicalPasskeyDeal,
+        describePasskeyError,
+        type PasskeyAction,
     } from '#lib/dealbond/passkey.js';
-    import {
-        PasskeyTestError,
-        deploymentFailureMessage,
-        describePasskeyTestError,
-        resolveContextRuleIds,
-        type PasskeyTestAction,
-    } from '#lib/stellar/passkeyTest.js';
+    import { deploymentFailureMessage, resolveContextRuleIds } from '#lib/stellar/passkeyTest.js';
     import { RelayerRequestError, buildSignedPasskeyApproval } from '#lib/dealbond/passkeyFlow.js';
     import artifacts from '../../../caatinga.artifacts.json';
 
@@ -63,7 +60,7 @@
     let relayerConfigured = $state<boolean | null>(null);
     let relayerStatusError = $state<string | null>(null);
     let username = $state('dealbond-demo');
-    let busy = $state<PasskeyTestAction | null>(null);
+    let busy = $state<PasskeyAction | null>(null);
     let statusKey = $state<StatusKey>('ready');
     let error = $state('');
     let errorCode = $state<string | null>(null);
@@ -204,7 +201,7 @@
             `https://friendbot.stellar.org/?addr=${encodeURIComponent(publicKey)}`,
         );
         if (!res.ok && res.status !== 400) {
-            throw new PasskeyTestError(
+            throw new PasskeyError(
                 `Friendbot answered HTTP ${res.status} while funding the disposable ${purpose}. ${outcome}`,
             );
         }
@@ -216,12 +213,12 @@
                 await new Promise((resolve) => setTimeout(resolve, FRIENDBOT_INTERVAL_MS));
             }
         }
-        throw new PasskeyTestError(
+        throw new PasskeyError(
             `The disposable ${purpose} did not appear on Stellar testnet after Friendbot funding. ${outcome}`,
         );
     }
 
-    async function run(action: PasskeyTestAction, work: () => Promise<void>): Promise<void> {
+    async function run(action: PasskeyAction, work: () => Promise<void>): Promise<void> {
         busy = action;
         error = '';
         errorCode = null;
@@ -232,7 +229,7 @@
                 errorCode = err.code;
                 error = err.message;
             } else {
-                error = describePasskeyTestError(err, action);
+                error = describePasskeyError(err, action);
             }
             statusKey = 'error';
         } finally {
@@ -242,7 +239,7 @@
 
     async function createAccount(): Promise<void> {
         await run('create', async () => {
-            if (!kit || !deployer) throw new PasskeyTestError('The test client is not ready yet.');
+            if (!kit || !deployer) throw new PasskeyError('The test client is not ready yet.');
             statusKey = 'fundingDeployer';
             await fundWithFriendbot(deployer.publicKey(), 'deployer');
             statusKey = 'deploying';
@@ -253,12 +250,12 @@
                 forceMethod: 'rpc',
             });
             if (!result.submitResult?.success) {
-                throw new PasskeyTestError(deploymentFailureMessage(result.submitResult?.error));
+                throw new PasskeyError(deploymentFailureMessage(result.submitResult?.error));
             }
             contractAddress = result.contractId;
             credentialId = result.credentialId;
             if (!result.fundResult?.success) {
-                throw new PasskeyTestError(
+                throw new PasskeyError(
                     `The smart account was deployed at ${result.contractId}, but Friendbot did not fund it on Stellar testnet. The account cannot pay the 10 XLM deal amount yet.`,
                 );
             }
@@ -268,7 +265,7 @@
 
     async function logout(): Promise<void> {
         await run('logout', async () => {
-            if (!kit) throw new PasskeyTestError('The test client is not ready yet.');
+            if (!kit) throw new PasskeyError('The test client is not ready yet.');
             await kit.disconnect();
             contractAddress = null;
             statusKey = 'loggedOut';
@@ -277,11 +274,11 @@
 
     async function login(): Promise<void> {
         await run('login', async () => {
-            if (!kit) throw new PasskeyTestError('The test client is not ready yet.');
+            if (!kit) throw new PasskeyError('The test client is not ready yet.');
             statusKey = 'loggingIn';
             const result = await kit.connectWallet({ prompt: true, fresh: true });
             if (!result) {
-                throw new PasskeyTestError(
+                throw new PasskeyError(
                     'No existing smart account was found for that passkey. Create the disposable passkey account first.',
                 );
             }
@@ -328,7 +325,7 @@
     async function approveDeal(): Promise<void> {
         await run('sign', async () => {
             if (!kit || !deployer || !store || !contractAddress) {
-                throw new PasskeyTestError(
+                throw new PasskeyError(
                     'Create the disposable passkey account and stay logged in before approving the deal.',
                 );
             }
@@ -401,7 +398,7 @@
                     body: JSON.stringify({ func: payload.func, auth: payload.auth }),
                 });
             } catch {
-                throw new PasskeyTestError(
+                throw new PasskeyError(
                     'Could not reach the DealBond server to submit the approval. Nothing was submitted; check the connection and try again.',
                 );
             }
@@ -431,11 +428,11 @@
                 return;
             }
             if (status === 'FAILED') {
-                throw new PasskeyTestError(
+                throw new PasskeyError(
                     'The approval was submitted to Stellar testnet but the transaction failed on-chain. No deal opened.',
                 );
             }
-            throw new PasskeyTestError(
+            throw new PasskeyError(
                 `The relayer accepted the approval, but Stellar testnet did not confirm it within ${(CONFIRMATION_ATTEMPTS * CONFIRMATION_INTERVAL_MS) / 1000} seconds. Check the transaction link before trying again.`,
             );
         });

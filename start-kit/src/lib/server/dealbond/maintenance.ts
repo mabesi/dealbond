@@ -1,7 +1,7 @@
 import { pruneRateLimits } from './abuse.js';
 import { pruneAssistants } from './assistants.js';
-import { pruneNegotiations } from './real.js';
-import { pruneSessions } from './service.js';
+import { pruneNegotiations } from './real-negotiations.js';
+import { pruneSessions } from './demo-negotiations.js';
 
 const globalStore = globalThis as unknown as {
     __dealbondMaintenance?: ReturnType<typeof setInterval>;

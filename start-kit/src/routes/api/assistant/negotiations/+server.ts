@@ -4,7 +4,10 @@ import { json } from '@sveltejs/kit';
 import { apiError, rateLimitError } from '#lib/server/dealbond/api.js';
 import { authenticateAssistant } from '#lib/server/dealbond/assistants.js';
 import { ABUSE_LIMITS, clientIp, enforceLimits } from '#lib/server/dealbond/abuse.js';
-import { createNegotiation, listNegotiationsForAssistant } from '#lib/server/dealbond/real.js';
+import {
+    createNegotiation,
+    listNegotiationsForAssistant,
+} from '#lib/server/dealbond/real-negotiations.js';
 
 export const GET: RequestHandler = async (event) => {
     try {
