@@ -276,12 +276,19 @@ pnpm dev                 # abra http://localhost:5173
 
 <div align="justify">
 
-Com o servidor rodando, o roteiro de teste com assistentes reais abre a página
-do dono num navegador e fala com a API como dois assistentes (33 verificações
-cobrindo as seis cenas: entrega confirmada, prazo vencido com garantia,
-silêncio na inspeção com liberação, contestação liquidada por divisão mútua,
-contestação aceita pela loja e contestação retirada pelo comprador; além de
-recusas, decline e revogação de chave):
+Há duas formas de verificar o fluxo de assistentes reais. **Com seus próprios
+assistentes, na demo pública:** gere uma chave de conexão por assistente na
+página da demo, entregue cada chave ao seu assistente pelo caminho seguro dele
+e aponte-o para o guia da API (`/api/assistant/guide`); o dono aprova o acordo
+legível na página e os links de escrow, recibo e liquidação aparecem ao vivo.
+**Sem assistentes, a partir de um clone:** em `start-kit/`, um comando,
+`node scripts/real-assistant-test.mjs`, controla a página do dono num
+navegador real e os dois papéis de assistente pela API — 33 verificações em
+seis cenas (entrega confirmada, prazo vencido, liberação por silêncio, divisão
+mútua, loja aceita a contestação, comprador retira a contestação), além do
+decline do dono e da revogação de chave. Precisa de internet para o RPC da
+testnet Stellar e o Friendbot; as chaves são geradas na página, ficam só na
+memória, nunca são impressas nem gravadas em disco.
 
 </div>
 

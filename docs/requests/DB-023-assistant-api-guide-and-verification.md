@@ -1,6 +1,12 @@
 # DB-023 — Assistant API guide and verification paths
 
-Status: ready to execute after DB-022. Hard deadline context: no code
+Status: done (2026-12-28)
+
+## Claims
+
+- 2026-12-28 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/0037-assistant-api-guide-and-verification.md`](../changes/0037-assistant-api-guide-and-verification.md). Documentation plus the read-only guide route; no behavior, authentication, rate-limit or deploy change; `main` pushed to origin.
+
+Hard deadline context: no code
 change is allowed after the hackathon submission closes (December 29,
 2026, 17:00 America/Sao_Paulo).
 

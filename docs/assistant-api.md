@@ -8,6 +8,11 @@ DB-004 and DB-005.
 Base URL on the local demo: `/api/assistant` (for example
 `http://127.0.0.1:5173/api/assistant`). Testnet only.
 
+A short, self-contained guide written for an assistant that has just
+received a connection key is served at `GET /api/assistant/guide`
+(read-only, no authentication required to read the guide; every other
+assistant endpoint requires the key below).
+
 ## Authentication
 
 Every assistant call needs a connection key:

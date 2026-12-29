@@ -270,12 +270,18 @@ pnpm dev                 # open http://localhost:5173
 
 <div align="justify">
 
-With the server running, the real-assistant test script drives the owner page
-in a browser and two assistants through the API (33 checks covering all six
-scenes: confirmed delivery, deadline missed with guarantee, inspection-window
-silence release, contest settled by mutual split, contest accepted by the
-store and contest withdrawn by the buyer; plus refusals, decline and key
-revocation):
+There are two ways to verify the real-assistant flow. **With your own
+assistants, on the public demo:** generate one connection key per assistant on
+the demo page, hand each key to your assistant through its secure path, and
+point it at the API guide (`/api/assistant/guide`); the owner approves the
+readable deal on the page and the escrow, receipt and settlement links appear
+live. **Without assistants, from a clone:** from `start-kit/`, one command,
+`node scripts/real-assistant-test.mjs`, drives the owner page in a real
+browser and both assistant roles through the API — 33 checks across six scenes
+(delivery confirmed, deadline missed, silence release, mutual split, store
+accepts contest, buyer withdraws), plus owner decline and key revocation. It
+needs internet for Stellar testnet RPC and Friendbot; keys are generated on
+the page, kept only in memory, never printed or written to disk.
 
 </div>
 

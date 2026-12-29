@@ -69,6 +69,33 @@ contest; owner decline; revocation and regeneration; and no browser
 errors. See [change 0013](../changes/0013-real-assistant-test-script.md)
 for the last run result.
 
+## Public demo test with two real assistants
+
+On December 21, 2026, the flow was tested end to end on the public demo
+(`https://dealbond.mabesi.com.br`) with two real AI assistants from the
+project owner's team: **Mia** as the buyer assistant, with a 10 XLM
+spending cap, and **Jimmy** as the store assistant, selling the Tactile
+mechanical keyboard with list price 12 XLM, minimum 9 XLM and the 20%
+guarantee.
+
+- Connection keys were generated on the demo page (one per assistant,
+  shown once) and delivered to each assistant through its own secure
+  path, never through chat.
+- **Delivery confirmed:** the assistants negotiated with rule refusals,
+  the owner approved the readable agreement on the page, both locks were
+  placed, the store assistant recorded the signed receipt, the owner
+  confirmed "received" inside the inspection window, and the payment was
+  released with the guarantee returned to the store.
+- **Deadline missed:** no receipt was recorded; the refund returned the
+  amount plus the store's 20% guarantee to the buyer.
+- The full assistant conversation and every testnet transaction link
+  were visible on the page; the owner watched and approved from the
+  separate Assistant keys and Negotiation tabs.
+
+Honest boundary: both assistants belong to the project owner's team.
+This test proves the API, the connection keys and the deal scene work
+with real assistants outside the page; it is not third-party adoption.
+
 ## Manual walkthrough
 
 ### Scene A — delivery confirmed
