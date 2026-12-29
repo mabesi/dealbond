@@ -7,7 +7,6 @@
     import LanguageSelector from '#lib/components/LanguageSelector.svelte';
     import PasskeyDealFlow from '#lib/components/PasskeyDealFlow.svelte';
     import {
-        itemLabel,
         localizedApprovalLines,
         localizedDeadlineLabel,
         localizedDemoMessages,
@@ -36,6 +35,13 @@
     import AssistantKeys from '#lib/components/real/AssistantKeys.svelte';
     import RealDealPanel from '#lib/components/real/RealDealPanel.svelte';
 
+    import {
+        displayItem,
+        displayReason,
+        formatClock,
+        formatDeadline,
+        shortAddress,
+    } from '#lib/dealbond/format.js';
     import {
         DEFAULT_SPEND_CAP_XLM,
         STORE_RULES,
@@ -131,17 +137,6 @@
         t(STORE_RULES.contestDemoReason, 'O teclado chegou com a carcaça rachada.'),
     );
 
-    function displayItem(item: string): string {
-        return itemLabel(item, isPt());
-    }
-
-    function displayReason(reason: string | null): string {
-        if (!reason) return '';
-        if (reason === STORE_RULES.contestDemoReason) {
-            return t(STORE_RULES.contestDemoReason, 'O teclado chegou com a carcaça rachada.');
-        }
-        return reason;
-    }
     const controlsLocked = $derived(deal !== null);
     const countdown = $derived(
         deal && deal.status === 'open' && deal.scenario === 'missed'
@@ -527,27 +522,6 @@
         autoClaimAttempted = false;
         autoInspectionAttempted = false;
         ownerApproved = false;
-    }
-
-    function shortAddress(address: string): string {
-        return `${address.slice(0, 6)}…${address.slice(-4)}`;
-    }
-
-    function formatClock(seconds: number): string {
-        const s = Math.max(0, seconds);
-        const m = Math.floor(s / 60);
-        const r = s % 60;
-        return `${m}:${r.toString().padStart(2, '0')}`;
-    }
-
-    function formatDeadline(unix: number): string {
-        return new Date(unix * 1000).toLocaleString(isPt() ? 'pt-BR' : 'en-US', {
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-        });
     }
 
     function modeLabel(deal: DealView): string {

@@ -4,7 +4,14 @@
 -->
 <script lang="ts">
     import { isPt, t } from '#lib/i18n/lang.svelte.js';
-    import { itemLabel, translateRealError } from '#lib/i18n/translate.js';
+    import { translateRealError } from '#lib/i18n/translate.js';
+    import {
+        displayItem,
+        displayReason,
+        formatClock,
+        formatDeadline,
+        shortAddress,
+    } from '#lib/dealbond/format.js';
     import { onMount } from 'svelte';
     import { SvelteSet } from 'svelte/reactivity';
     import PackageCheck from '@lucide/svelte/icons/package-check';
@@ -147,18 +154,6 @@
         return `List ${rules.listPriceXlm.toFixed(2)} XLM · lowest ${rules.floorPriceXlm.toFixed(2)} XLM · max deadline ${deadline} · guarantee ${rules.guaranteePercent}%`;
     }
 
-    function displayItem(item: string): string {
-        return itemLabel(item, isPt());
-    }
-
-    function displayReason(reason: string | null): string {
-        if (!reason) return '';
-        if (reason === STORE_RULES.contestDemoReason) {
-            return t(STORE_RULES.contestDemoReason, 'O teclado chegou com a carcaça rachada.');
-        }
-        return reason;
-    }
-
     function statusClass(status: RealNegotiationStatus): string {
         if (status === 'awaiting_approval') return 'bg-[#B3141F]/10 text-[#B3141F]';
         if (status === 'locked' || status === 'receipt_recorded')
@@ -172,32 +167,11 @@
         return 'bg-stone-100 text-stone-700';
     }
 
-    function shortAddress(address: string): string {
-        return `${address.slice(0, 6)}…${address.slice(-4)}`;
-    }
-
-    function formatDeadline(unix: number): string {
-        return new Date(unix * 1000).toLocaleString(isPt() ? 'pt-BR' : 'en-US', {
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-        });
-    }
-
     function formatDuration(seconds: number): string {
         if (seconds >= 60 && seconds % 60 === 0) {
             return isPt() ? `${seconds / 60} minutos` : `${seconds / 60} minutes`;
         }
         return isPt() ? `${seconds} segundos` : `${seconds} seconds`;
-    }
-
-    function formatClock(seconds: number): string {
-        const s = Math.max(0, seconds);
-        const m = Math.floor(s / 60);
-        const r = s % 60;
-        return `${m}:${r.toString().padStart(2, '0')}`;
     }
 
     function modeLabel(mode: string | null): string {

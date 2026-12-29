@@ -1,4 +1,7 @@
+import { itemLabel, shortAddress } from '../dealbond/format.js';
 import { STORE_RULES } from '#lib/dealbond/rules.js';
+
+export { itemLabel };
 
 export type DemoOutcome = {
     capXlm: number;
@@ -22,10 +25,6 @@ export type DemoApproval = {
     plainLines: string[];
 };
 
-function shortAddress(address: string): string {
-    return `${address.slice(0, 6)}…${address.slice(-4)}`;
-}
-
 function xlm(value: number): string {
     return value.toFixed(2).replace(/\.?0+$/, '');
 }
@@ -33,11 +32,6 @@ function xlm(value: number): string {
 function duration(seconds: number): string {
     if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} minutos`;
     return `${seconds} segundos`;
-}
-
-export function itemLabel(item: string, pt: boolean): string {
-    if (pt && item === STORE_RULES.item) return 'Teclado mecânico tátil';
-    return item;
 }
 
 /** Off-chain demo conversation text in Portuguese (English keeps server text). */
