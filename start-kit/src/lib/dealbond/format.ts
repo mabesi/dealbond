@@ -47,3 +47,77 @@ export function displayReason(reason: string | null): string {
     }
     return reason;
 }
+
+export type TransactionKind =
+    | 'open'
+    | 'receipt'
+    | 'release'
+    | 'inspectionRelease'
+    | 'contest'
+    | 'splitPropose'
+    | 'splitSettle'
+    | 'contestAccept'
+    | 'contestWithdraw'
+    | 'refund';
+
+/** Transaction-link labels shared by the simulated and real flows, in display order. */
+export const TRANSACTION_LABELS: Record<TransactionKind, { en: string; pt: string }> = {
+    open: { en: 'Escrow opened (two locks)', pt: 'Escrow aberto (duas travas)' },
+    receipt: {
+        en: "Store's signed receipt recorded",
+        pt: 'Recibo assinado da loja registrado',
+    },
+    release: {
+        en: 'Buyer confirmed "received" — payment released',
+        pt: 'Comprador confirmou "recebi" — pagamento liberado',
+    },
+    inspectionRelease: {
+        en: 'Inspection window ended — silence released payment to the store',
+        pt: 'Janela de inspeção terminou — silêncio liberou o pagamento para a loja',
+    },
+    contest: {
+        en: 'Buyer contested delivery — reason hash recorded',
+        pt: 'Comprador contestou a entrega — hash do motivo registrado',
+    },
+    splitPropose: {
+        en: 'Mutual split proposal recorded',
+        pt: 'Proposta de divisão mútua registrada',
+    },
+    splitSettle: {
+        en: 'Split accepted — payment settled',
+        pt: 'Divisão aceita — pagamento liquidado',
+    },
+    contestAccept: {
+        en: 'Store accepted the contest — buyer refunded',
+        pt: 'Loja aceitou a contestação — comprador reembolsado',
+    },
+    contestWithdraw: {
+        en: 'Contest withdrawn — payment released to store',
+        pt: 'Contestação retirada — pagamento liberado para a loja',
+    },
+    refund: {
+        en: 'Deadline missed — refund with guarantee',
+        pt: 'Prazo vencido — reembolso com garantia',
+    },
+};
+
+const TRANSACTION_LABEL_ORDER: TransactionKind[] = [
+    'open',
+    'receipt',
+    'release',
+    'inspectionRelease',
+    'contest',
+    'splitPropose',
+    'splitSettle',
+    'contestAccept',
+    'contestWithdraw',
+    'refund',
+];
+
+/** Returns the shared transaction labels localized for the active language. */
+export function transactionLabelItems(): { key: TransactionKind; label: string }[] {
+    return TRANSACTION_LABEL_ORDER.map((key) => {
+        const label = TRANSACTION_LABELS[key];
+        return { key, label: t(label.en, label.pt) };
+    });
+}

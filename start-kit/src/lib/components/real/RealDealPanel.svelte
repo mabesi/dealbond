@@ -11,6 +11,7 @@
         formatClock,
         formatDeadline,
         shortAddress,
+        transactionLabelItems,
     } from '#lib/dealbond/format.js';
     import { onMount } from 'svelte';
     import { SvelteSet } from 'svelte/reactivity';
@@ -56,78 +57,7 @@
         negotiations.find((n) => n.id === selectedId) ?? negotiations[0] ?? null,
     );
 
-    const linkLabels = $derived<
-        {
-            key:
-                | 'open'
-                | 'receipt'
-                | 'release'
-                | 'inspectionRelease'
-                | 'refund'
-                | 'contest'
-                | 'splitPropose'
-                | 'splitSettle'
-                | 'contestAccept'
-                | 'contestWithdraw';
-            label: string;
-        }[]
-    >([
-        { key: 'open', label: t('Escrow opened (two locks)', 'Escrow aberto (duas travas)') },
-        {
-            key: 'receipt',
-            label: t("Store's signed receipt recorded", 'Recibo assinado da loja registrado'),
-        },
-        {
-            key: 'release',
-            label: t(
-                'Buyer confirmed "received" — payment released',
-                'Comprador confirmou "recebi" — pagamento liberado',
-            ),
-        },
-        {
-            key: 'inspectionRelease',
-            label: t(
-                'Inspection window ended — silence released payment to the store',
-                'Janela de inspeção terminou — silêncio liberou o pagamento para a loja',
-            ),
-        },
-        {
-            key: 'contest',
-            label: t(
-                'Buyer contested delivery — reason hash recorded',
-                'Comprador contestou a entrega — hash do motivo registrado',
-            ),
-        },
-        {
-            key: 'splitPropose',
-            label: t('Mutual split proposal recorded', 'Proposta de divisão mútua registrada'),
-        },
-        {
-            key: 'splitSettle',
-            label: t('Split accepted — payment settled', 'Divisão aceita — pagamento liquidado'),
-        },
-        {
-            key: 'contestAccept',
-            label: t(
-                'Store accepted the contest — buyer refunded',
-                'Loja aceitou a contestação — comprador reembolsado',
-            ),
-        },
-        {
-            key: 'contestWithdraw',
-            label: t(
-                'Contest withdrawn — payment released to store',
-                'Contestação retirada — pagamento liberado para a loja',
-            ),
-        },
-        {
-            key: 'refund',
-            label: t(
-                'Deadline missed — refund with guarantee',
-                'Prazo vencido — reembolso com garantia',
-            ),
-        },
-    ]);
+    const linkLabels = $derived(transactionLabelItems());
 
     const statusLabels = $derived<Record<RealNegotiationStatus, string>>({
         negotiating: t('Negotiating', 'Negociando'),

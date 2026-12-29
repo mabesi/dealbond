@@ -41,6 +41,7 @@
         formatClock,
         formatDeadline,
         shortAddress,
+        transactionLabelItems,
     } from '#lib/dealbond/format.js';
     import {
         DEFAULT_SPEND_CAP_XLM,
@@ -543,62 +544,7 @@
         );
     }
 
-    const txLabels = $derived<
-        {
-            key:
-                | 'open'
-                | 'receipt'
-                | 'release'
-                | 'inspectionRelease'
-                | 'refund'
-                | 'contest'
-                | 'splitPropose'
-                | 'splitSettle';
-            label: string;
-        }[]
-    >([
-        { key: 'open', label: t('Escrow opened (two locks)', 'Escrow aberto (duas travas)') },
-        {
-            key: 'receipt',
-            label: t("Store's signed receipt recorded", 'Recibo assinado da loja registrado'),
-        },
-        {
-            key: 'release',
-            label: t(
-                'Buyer confirmed "received" — payment released',
-                'Comprador confirmou "recebi" — pagamento liberado',
-            ),
-        },
-        {
-            key: 'inspectionRelease',
-            label: t(
-                'Inspection window ended — silence released payment to the store',
-                'Janela de inspeção terminou — silêncio liberou o pagamento para a loja',
-            ),
-        },
-        {
-            key: 'contest',
-            label: t(
-                'Buyer contested delivery — reason hash recorded',
-                'Comprador contestou a entrega — hash do motivo registrado',
-            ),
-        },
-        {
-            key: 'splitPropose',
-            label: t('Mutual split proposal recorded', 'Proposta de divisão mútua registrada'),
-        },
-        {
-            key: 'splitSettle',
-            label: t('Split accepted — payment settled', 'Divisão aceita — pagamento liquidado'),
-        },
-        {
-            key: 'refund',
-            label: t(
-                'Deadline missed — refund with guarantee',
-                'Prazo vencido — reembolso com garantia',
-            ),
-        },
-    ]);
+    const txLabels = $derived(transactionLabelItems());
 </script>
 
 <svelte:head>
