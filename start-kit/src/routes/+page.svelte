@@ -387,128 +387,105 @@
         markSimulatedStageDone();
     }
 
-    async function deliverReceipt() {
+    type SimAction =
+        | 'deliver-receipt'
+        | 'confirm-received'
+        | 'contest-delivery'
+        | 'propose-split'
+        | 'accept-split'
+        | 'claim-inspection-release'
+        | 'claim-refund';
+
+    const SIM_ACTIONS: Record<
+        SimAction,
+        { busy: DemoBusy; path: string; body?: unknown; errorMessage: string }
+    > = {
+        'deliver-receipt': {
+            busy: 'delivering',
+            path: '/api/demo/deliver',
+            errorMessage: 'The store could not deliver the receipt. Please try again.',
+        },
+        'confirm-received': {
+            busy: 'confirming',
+            path: '/api/demo/confirm',
+            errorMessage: 'The payment could not be released. Nothing was lost.',
+        },
+        'contest-delivery': {
+            busy: 'contesting',
+            path: '/api/demo/contest',
+            body: { reason: STORE_RULES.contestDemoReason },
+            errorMessage: 'The delivery could not be contested. Please try again.',
+        },
+        'propose-split': {
+            busy: 'split-proposing',
+            path: '/api/demo/split-propose',
+            body: { buyerShareBps: STORE_RULES.contestDemoBuyerShareBps },
+            errorMessage: 'The split proposal could not be recorded. Please try again.',
+        },
+        'accept-split': {
+            busy: 'split-accepting',
+            path: '/api/demo/split-accept',
+            body: { buyerShareBps: STORE_RULES.contestDemoBuyerShareBps },
+            errorMessage: 'The split could not be accepted. Please try again.',
+        },
+        'claim-inspection-release': {
+            busy: 'inspection-releasing',
+            path: '/api/demo/inspection-release',
+            body: {},
+            errorMessage: 'The inspection release could not be claimed yet. Please try again.',
+        },
+        'claim-refund': {
+            busy: 'claiming',
+            path: '/api/demo/claim',
+            errorMessage: 'The refund could not be claimed yet. Please try again.',
+        },
+    };
+
+    async function actSim(action: SimAction) {
         if (busy) return;
         clearAutoPacing();
         error = null;
-        busy = 'delivering';
+        const descriptor = SIM_ACTIONS[action];
+        busy = descriptor.busy;
         const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
-            '/api/demo/deliver',
+            descriptor.path,
+            descriptor.body,
         );
         busy = null;
         if (!res.ok || !res.deal) {
-            error = res.message ?? 'The store could not deliver the receipt. Please try again.';
+            error = res.message ?? descriptor.errorMessage;
             return;
         }
         deal = res.deal;
         markSimulatedStageDone();
     }
 
-    async function confirmReceived() {
-        if (busy) return;
-        clearAutoPacing();
-        error = null;
-        busy = 'confirming';
-        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
-            '/api/demo/confirm',
-        );
-        busy = null;
-        if (!res.ok || !res.deal) {
-            error = res.message ?? 'The payment could not be released. Nothing was lost.';
-            return;
-        }
-        deal = res.deal;
-        markSimulatedStageDone();
+    function deliverReceipt() {
+        return actSim('deliver-receipt');
     }
 
-    async function contestDelivery() {
-        if (busy) return;
-        clearAutoPacing();
-        error = null;
-        busy = 'contesting';
-        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
-            '/api/demo/contest',
-            { reason: STORE_RULES.contestDemoReason },
-        );
-        busy = null;
-        if (!res.ok || !res.deal) {
-            error = res.message ?? 'The delivery could not be contested. Please try again.';
-            return;
-        }
-        deal = res.deal;
-        markSimulatedStageDone();
+    function confirmReceived() {
+        return actSim('confirm-received');
     }
 
-    async function proposeSplit() {
-        if (busy) return;
-        clearAutoPacing();
-        error = null;
-        busy = 'split-proposing';
-        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
-            '/api/demo/split-propose',
-            { buyerShareBps: STORE_RULES.contestDemoBuyerShareBps },
-        );
-        busy = null;
-        if (!res.ok || !res.deal) {
-            error = res.message ?? 'The split proposal could not be recorded. Please try again.';
-            return;
-        }
-        deal = res.deal;
-        markSimulatedStageDone();
+    function contestDelivery() {
+        return actSim('contest-delivery');
     }
 
-    async function acceptSplit() {
-        if (busy) return;
-        clearAutoPacing();
-        error = null;
-        busy = 'split-accepting';
-        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
-            '/api/demo/split-accept',
-            { buyerShareBps: STORE_RULES.contestDemoBuyerShareBps },
-        );
-        busy = null;
-        if (!res.ok || !res.deal) {
-            error = res.message ?? 'The split could not be accepted. Please try again.';
-            return;
-        }
-        deal = res.deal;
-        markSimulatedStageDone();
+    function proposeSplit() {
+        return actSim('propose-split');
     }
 
-    async function claimInspectionRelease() {
-        if (busy) return;
-        clearAutoPacing();
-        error = null;
-        busy = 'inspection-releasing';
-        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
-            '/api/demo/inspection-release',
-            {},
-        );
-        busy = null;
-        if (!res.ok || !res.deal) {
-            error =
-                res.message ?? 'The inspection release could not be claimed yet. Please try again.';
-            return;
-        }
-        deal = res.deal;
-        markSimulatedStageDone();
+    function acceptSplit() {
+        return actSim('accept-split');
     }
 
-    async function claimRefund() {
-        if (busy) return;
-        clearAutoPacing();
-        error = null;
-        busy = 'claiming';
-        const res = await post<{ ok: boolean; message?: string; deal?: DealView }>(
-            '/api/demo/claim',
-        );
-        busy = null;
-        if (!res.ok || !res.deal) {
-            error = res.message ?? 'The refund could not be claimed yet. Please try again.';
-            return;
-        }
-        deal = res.deal;
-        markSimulatedStageDone();
+    function claimInspectionRelease() {
+        return actSim('claim-inspection-release');
+    }
+
+    function claimRefund() {
+        return actSim('claim-refund');
     }
 
     function resetDemo() {
