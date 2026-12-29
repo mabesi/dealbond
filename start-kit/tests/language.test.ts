@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const HASH = (char: string) => char.repeat(64);
-const STORE = 'GA2N2U6BY466RLFXAAWD7QJY2P2VCE7YQC335UXLVEYHFIYN6PVRWBAY';
-const BUYER = 'GBMZ6E3HUCD5UHOPYYBXDRUHG3JPCHLVF23ZUNHKB4SM4Q3PXTGY4JH5';
-const CONTRACT = 'CC65GP7VBSWDYK2QOWIMNTMN56EWA4CJLZBC2SBMRBFQM6TJ3GYK5HNC';
+import { BUYER, CURRENT_CONTRACT as CONTRACT, HASH, STORE } from './fixtures';
 
 const VIEWPORTS = [
     { name: 'desktop', width: 1280, height: 900 },

@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const HASH = (char: string) => char.repeat(64);
-const STORE = 'GA2N2U6BY466RLFXAAWD7QJY2P2VCE7YQC335UXLVEYHFIYN6PVRWBAY';
-const BUYER = 'GBMZ6E3HUCD5UHOPYYBXDRUHG3JPCHLVF23ZUNHKB4SM4Q3PXTGY4JH5';
-const CONTRACT = 'CCGBHFHT3B653R7EMAUYLTL55TDSH3IROVHVI7VGU5Z34VXM2EBQHXGX';
+import { BUYER, HASH, LEGACY_CONTRACT as CONTRACT, STORE } from './fixtures';
 
 type ApiCall = { path: string; body: Record<string, unknown> | null };
 
