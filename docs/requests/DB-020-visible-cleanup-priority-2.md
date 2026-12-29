@@ -1,6 +1,12 @@
 # DB-020 — Visible clean-code pass, priority 2
 
-Status: ready to execute after DB-019. Hard deadline context: no code
+Status: done (2026-12-28)
+
+## Claims
+
+- 2026-12-28 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/DB-020-visible-cleanup-priority-2.md`](../changes/DB-020-visible-cleanup-priority-2.md). Four item commits on `main`, pushed to origin; no behavior change, no test edits, no deploy.
+
+Hard deadline context: no code
 change is allowed after the hackathon submission closes (December 29,
 2026, 17:00 America/Sao_Paulo). This block removes the most visible
 duplication in DealBond's own code by mechanical extraction only. The
