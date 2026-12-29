@@ -215,6 +215,45 @@ A submissão ao Stellar Hacks: Full Orbit fecha em 29 de dezembro de 2026, às
 
 </div>
 
+## Limitações conhecidas
+
+<div align="justify">
+
+**Demo na testnet, não um produto.** O DealBond roda na testnet da Stellar com
+carteiras de teste descartáveis geradas por negociação; não guarda fundos reais
+e não oferece garantias de persistência. Isso basta para demonstrar o fluxo do
+acordo sem risco financeiro ou de custódia, enquanto uma versão de produção
+usaria carteiras reais, armazenamento durável e controles operacionais.
+
+**API do dono sem autenticação.** Os endpoints do dono dependem apenas do
+limite de requisições por IP; qualquer pessoa que alcance a demo pode agir como
+o dono. É uma simplificação consciente para o visitante rodar a cena inteira sem
+criar conta; uma versão de produção autenticaria o dono e autorizaria cada ação.
+
+**Estado na memória do servidor.** As negociações vivem na memória do servidor;
+reiniciar limpa tudo e as sessões mais antigas são descartadas sob carga. Isso é
+adequado para uma cena de demo, não para acordos reais, e uma versão de produção
+persistiria o estado em um armazenamento durável com expiração explícita.
+
+**Dinheiro como XLM decimal na borda.** Os valores entram no servidor como XLM
+decimal e são convertidos para stroops inteiros (`bigint`, depois `i128` no
+contrato) em um único ponto de conversão. Isso é exato para os valores pequenos
+de duas casas decimais da demo; uma versão de produção aceitaria stroops
+inteiros na borda da API para que o dinheiro nunca exista como número de ponto
+flutuante.
+
+**Guardas do contrato mantidas mínimas.** O cálculo da garantia e o tratamento
+do prazo dependem de valores em escala de testnet em vez de checagens
+exaustivas de overflow/TTL; o cálculo da divisão já usa aritmética checada. Um
+contrato de produção checaria toda multiplicação e limitaria o prazo contra o
+TTL de armazenamento.
+
+Essas são escolhas conscientes para manter a demo simples e executável de ponta
+a ponta; a lista completa está em
+[docs/known-limitations.md](docs/known-limitations.md).
+
+</div>
+
 ## Como rodar
 
 <div align="justify">
@@ -292,11 +331,13 @@ sobre o NearX Stellar start kit em `start-kit/`.
     ├── assistant-api.md    Referência da API de assistentes
     ├── real-assistant-test.md  Roteiro didático do teste com assistentes reais
     ├── public-demo-deployment.md  Guia de publicação para os donos
+    ├── known-limitations.md  Lista completa das limitações conhecidas da demo
     └── brand/              Logo oficial, painel e notas da marca
 ```
 
 **Documentação:** o histórico do projeto, as propostas e as decisões ficam em
-[`docs/`](docs/README.md).
+[`docs/`](docs/README.md), junto com a lista completa de
+[limitações conhecidas](docs/known-limitations.md).
 
 ## Licença
 

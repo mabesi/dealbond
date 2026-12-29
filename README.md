@@ -211,6 +211,43 @@ America/Sao_Paulo.
 
 </div>
 
+## Known limitations
+
+<div align="justify">
+
+**Testnet demo, not a product.** DealBond runs on Stellar testnet with
+disposable test wallets generated per negotiation; it holds no real funds and
+offers no persistence guarantees. That is enough to demonstrate the deal flow
+without financial or custody risk, while a production version would use real
+wallets, durable storage and operational controls.
+
+**Owner API without authentication.** The owner endpoints rely only on per-IP
+rate limiting; anyone who can reach the demo can act as the owner. This is a
+conscious simplification so a visitor can run the full scene without creating
+an account; a production version would authenticate the owner and authorize
+each action.
+
+**State in server memory.** Negotiations live in server memory; a restart clears
+them, and the oldest sessions are evicted under load. That is fine for a demo
+scene, not for real deals, and a production version would persist negotiation
+state in a durable store with explicit expiry.
+
+**Money as decimal XLM at the edge.** Amounts enter the server as decimal XLM
+and are converted to integer stroops (`bigint`, then `i128` in the contract) at
+one conversion point. This is exact for the demo's small two-decimal values; a
+production version would accept integer stroops at the API boundary so money
+never exists as a floating-point number.
+
+**Contract guardrails kept minimal.** The guarantee calculation and deadline
+handling rely on testnet-scale values instead of exhaustive overflow/TTL
+checks; the split calculation uses checked arithmetic. A production contract
+would check every multiplication and bound the deadline against storage TTL.
+
+These are conscious trade-offs to keep the demo simple and runnable end to end;
+the full list is in [docs/known-limitations.md](docs/known-limitations.md).
+
+</div>
+
 ## Running it
 
 <div align="justify">
@@ -287,11 +324,13 @@ Stellar start kit in `start-kit/`.
     ├── assistant-api.md    Assistant communication API reference
     ├── real-assistant-test.md  Didactic real-assistant test script
     ├── public-demo-deployment.md  Deploy guide for the owners
+    ├── known-limitations.md  Full list of known demo limitations
     └── brand/              Official logo, panel and brand notes
 ```
 
 **Documentation:** project history, proposals and decisions live in
-[`docs/`](docs/README.md).
+[`docs/`](docs/README.md), alongside the full
+[known limitations](docs/known-limitations.md) list.
 
 ## License
 

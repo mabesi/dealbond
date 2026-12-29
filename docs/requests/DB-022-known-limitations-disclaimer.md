@@ -1,6 +1,12 @@
 # DB-022 — Known limitations: conscious demo trade-offs, documented
 
-Status: ready to execute after DB-021. Hard deadline context: no code
+Status: done (2026-12-28)
+
+## Claims
+
+- 2026-12-28 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/DB-022-known-limitations-disclaimer.md`](../changes/DB-022-known-limitations-disclaimer.md). Documentation only; no code, demo or deploy change; `main` pushed to origin.
+
+Hard deadline context: no code
 change is allowed after the hackathon submission closes (December 29,
 2026, 17:00 America/Sao_Paulo).
 
