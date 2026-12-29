@@ -126,7 +126,7 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
             <h2 class="flex items-center gap-2 text-lg font-bold text-stone-900">
-                <KeyRound size={20} class="text-[#B3141F]" />
+                <KeyRound size={20} class="text-brand" />
                 {t('Assistant connection keys', 'Chaves de conexão dos assistentes')}
             </h2>
             <p class="mt-1 max-w-2xl text-sm text-stone-600">
@@ -163,7 +163,7 @@
                 bind:value={name}
                 placeholder={t('e.g. Buyer assistant', 'ex.: Assistente do comprador')}
                 maxlength="60"
-                class="mt-1 block w-56 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-[#B3141F] focus:ring-[#B3141F]"
+                class="mt-1 block w-56 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-brand focus:ring-brand"
             />
         </label>
         <label class="block">
@@ -172,7 +172,7 @@
             </span>
             <select
                 bind:value={role}
-                class="mt-1 block rounded-xl border border-stone-300 py-2 pr-10 pl-3 text-sm focus:border-[#B3141F] focus:ring-[#B3141F]"
+                class="mt-1 block rounded-xl border border-stone-300 py-2 pr-10 pl-3 text-sm focus:border-brand focus:ring-brand"
             >
                 <option value="buyer">{t('Buyer', 'Comprador')}</option>
                 <option value="store">{t('Store', 'Loja')}</option>
@@ -182,7 +182,7 @@
             type="button"
             onclick={createKey}
             disabled={busy !== null || name.trim().length === 0}
-            class="rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+            class="primary-button px-5 py-2.5"
         >
             {busy === 'create'
                 ? t('Generating…', 'Gerando…')
@@ -193,7 +193,7 @@
     {#if newKey}
         <div class="mt-4 rounded-2xl border-2 border-[#F2B84B] bg-[#FDF7E7] p-4">
             <p class="flex items-center gap-2 text-sm font-bold text-stone-900">
-                <ShieldCheck size={18} class="text-[#B3141F]" />
+                <ShieldCheck size={18} class="text-brand" />
                 {t('Key for', 'Chave de')}
                 {newKey.assistant.name} ({newKey.assistant.role === 'buyer'
                     ? t('buyer', 'comprador')
@@ -236,7 +236,7 @@
                             class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide {assistant.role ===
                             'buyer'
                                 ? 'bg-[#1F1A17] text-[#F2B84B]'
-                                : 'bg-[#F7EEDC] text-[#B3141F]'}"
+                                : 'bg-[#F7EEDC] text-brand'}"
                         >
                             {assistant.role === 'buyer'
                                 ? t('buyer', 'comprador')

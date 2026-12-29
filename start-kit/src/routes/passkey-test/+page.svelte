@@ -320,7 +320,7 @@
                 <label class="mt-4 block">
                     <span class="block text-sm font-semibold text-stone-700">Passkey name</span>
                     <input
-                        class="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#B3141F] focus:ring-[#B3141F]"
+                        class="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-brand focus:ring-brand"
                         type="text"
                         bind:value={username}
                     />
@@ -328,7 +328,7 @@
                 <div class="mt-4 flex flex-wrap gap-2">
                     <button
                         type="button"
-                        class="rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                        class="primary-button px-5 py-2.5"
                         onclick={createAccount}
                         disabled={!!busy}
                     >
@@ -344,7 +344,7 @@
                     </button>
                     <button
                         type="button"
-                        class="rounded-xl border border-[#B3141F]/30 bg-white px-4 py-2.5 text-sm font-semibold text-[#B3141F] transition hover:bg-[#B3141F]/5 disabled:opacity-60"
+                        class="rounded-xl border border-brand/30 bg-white px-4 py-2.5 text-sm font-semibold text-brand transition hover:bg-brand/5 disabled:opacity-60"
                         onclick={login}
                         disabled={!!busy}
                     >
@@ -401,7 +401,7 @@
                 </p>
                 <button
                     type="button"
-                    class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                    class="mt-3 primary-button px-5 py-2.5"
                     onclick={signApproval}
                     disabled={!!busy || !contractAddress}
                 >

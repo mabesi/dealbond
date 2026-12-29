@@ -7,6 +7,14 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+    --color-brand: #b3141f;
+}
+
+@utility primary-button {
+    @apply rounded-xl bg-brand text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60;
+}
+
 /* rocket theme */
 [data-theme='rocket'] main {
     background-image:

@@ -544,13 +544,13 @@
             />
             <div class="min-w-0">
                 <p
-                    class="text-[10px] leading-tight font-semibold tracking-normal text-[#B3141F] uppercase sm:text-xs sm:tracking-wide md:text-sm"
+                    class="text-[10px] leading-tight font-semibold tracking-normal text-brand uppercase sm:text-xs sm:tracking-wide md:text-sm"
                 >
                     <a
                         href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="underline decoration-[#B3141F]/40 underline-offset-2 transition hover:decoration-[#B3141F]"
+                        class="underline decoration-brand/40 underline-offset-2 transition hover:decoration-brand"
                     >
                         <span class="block sm:inline">Stellar Hacks:</span>
                         <span class="block sm:inline">Full Orbit</span>
@@ -610,7 +610,7 @@
                     onclick={() => selectTab('intro')}
                     class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition {activeTab ===
                     'intro'
-                        ? 'bg-[#B3141F] text-white shadow-sm'
+                        ? 'bg-brand text-white shadow-sm'
                         : 'text-stone-600 hover:bg-stone-50'}"
                 >
                     <BookOpen size={16} />
@@ -625,7 +625,7 @@
                     onclick={() => selectTab('demo')}
                     class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition {activeTab ===
                     'demo'
-                        ? 'bg-[#B3141F] text-white shadow-sm'
+                        ? 'bg-brand text-white shadow-sm'
                         : 'text-stone-600 hover:bg-stone-50'}"
                 >
                     <Play size={16} />
@@ -649,7 +649,7 @@
             <div id="panel-intro" role="tabpanel" aria-labelledby="tab-intro" class="space-y-6">
                 <!-- Hero + visual flow diagram -->
                 <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm md:p-8">
-                    <p class="text-xs font-bold uppercase tracking-wide text-[#B3141F]">
+                    <p class="text-xs font-bold uppercase tracking-wide text-brand">
                         {t('How it works', 'Como funciona')}
                     </p>
                     <h2 class="mt-1 max-w-3xl text-2xl font-bold text-stone-900 md:text-3xl">
@@ -680,7 +680,7 @@
                                     >
                                         <MessagesSquare size={20} />
                                     </span>
-                                    <span class="text-xs font-bold text-[#B3141F]">
+                                    <span class="text-xs font-bold text-brand">
                                         {t('1 · Negotiate', '1 · Negociar')}
                                     </span>
                                 </div>
@@ -700,11 +700,11 @@
                             <div class="rounded-2xl border border-stone-200 bg-white p-4">
                                 <div class="flex items-center gap-2">
                                     <span
-                                        class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-[#B3141F] text-white"
+                                        class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-brand text-white"
                                     >
                                         <Handshake size={20} />
                                     </span>
-                                    <span class="text-xs font-bold text-[#B3141F]">
+                                    <span class="text-xs font-bold text-brand">
                                         {t('2 · Approve', '2 · Aprovar')}
                                     </span>
                                 </div>
@@ -728,7 +728,7 @@
                                     >
                                         <Lock size={20} />
                                     </span>
-                                    <span class="text-xs font-bold text-[#B3141F]">
+                                    <span class="text-xs font-bold text-brand">
                                         {t('3 · Lock', '3 · Travar')}
                                     </span>
                                 </div>
@@ -827,7 +827,7 @@
                     </h3>
                     <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                         <div class="rounded-2xl border border-stone-200 bg-white p-4">
-                            <Globe size={22} class="text-[#B3141F]" />
+                            <Globe size={22} class="text-brand" />
                             <p class="mt-2 text-sm font-bold text-stone-900">
                                 {t('Stellar testnet', 'Testnet Stellar')}
                             </p>
@@ -839,7 +839,7 @@
                             </p>
                         </div>
                         <div class="rounded-2xl border border-stone-200 bg-white p-4">
-                            <Blocks size={22} class="text-[#B3141F]" />
+                            <Blocks size={22} class="text-brand" />
                             <p class="mt-2 text-sm font-bold text-stone-900">
                                 {t('Soroban contract', 'Contrato Soroban')}
                             </p>
@@ -851,7 +851,7 @@
                             </p>
                         </div>
                         <div class="rounded-2xl border border-stone-200 bg-white p-4">
-                            <Rocket size={22} class="text-[#B3141F]" />
+                            <Rocket size={22} class="text-brand" />
                             <p class="mt-2 text-sm font-bold text-stone-900">
                                 {t('NearX Start Kit', 'Start Kit NearX')}
                             </p>
@@ -863,7 +863,7 @@
                             </p>
                         </div>
                         <div class="rounded-2xl border border-stone-200 bg-white p-4">
-                            <KeyRound size={22} class="text-[#B3141F]" />
+                            <KeyRound size={22} class="text-brand" />
                             <p class="mt-2 text-sm font-bold text-stone-900">
                                 {t('Passkey', 'Passkey')}
                             </p>
@@ -875,7 +875,7 @@
                             </p>
                         </div>
                         <div class="rounded-2xl border border-stone-200 bg-white p-4">
-                            <Send size={22} class="text-[#B3141F]" />
+                            <Send size={22} class="text-brand" />
                             <p class="mt-2 text-sm font-bold text-stone-900">
                                 {t('OpenZeppelin relayer', 'Relayer OpenZeppelin')}
                             </p>
@@ -1282,10 +1282,10 @@
                 </div>
 
                 <div
-                    class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#B3141F]/20 bg-white p-5 shadow-sm"
+                    class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand/20 bg-white p-5 shadow-sm"
                 >
                     <p class="flex items-start gap-2 text-sm text-stone-600">
-                        <FileCheck size={18} class="mt-0.5 flex-none text-[#B3141F]" />
+                        <FileCheck size={18} class="mt-0.5 flex-none text-brand" />
                         <span>
                             <strong class="text-stone-800">{t('Tip:', 'Dica:')}</strong>
                             {t(
@@ -1297,7 +1297,7 @@
                     <button
                         type="button"
                         onclick={() => selectTab('demo')}
-                        class="flex items-center gap-2 rounded-xl bg-[#B3141F] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#8F0F18]"
+                        class="flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#8F0F18]"
                     >
                         {t('Open the live demo', 'Abrir a demo ao vivo')}
                         <ArrowRight size={16} />
@@ -1405,7 +1405,7 @@
                                                 onclick={() => selectScenario('delivered')}
                                                 class="rounded-2xl border px-4 py-3 text-left text-sm transition {scenario ===
                                                 'delivered'
-                                                    ? 'border-[#B3141F] bg-[#B3141F]/5 ring-1 ring-[#B3141F]'
+                                                    ? 'border-brand bg-brand/5 ring-1 ring-brand'
                                                     : 'border-stone-200 hover:border-stone-300'} disabled:opacity-60"
                                             >
                                                 <span class="block font-semibold text-stone-900">
@@ -1424,7 +1424,7 @@
                                                 onclick={() => selectScenario('missed')}
                                                 class="rounded-2xl border px-4 py-3 text-left text-sm transition {scenario ===
                                                 'missed'
-                                                    ? 'border-[#B3141F] bg-[#B3141F]/5 ring-1 ring-[#B3141F]'
+                                                    ? 'border-brand bg-brand/5 ring-1 ring-brand'
                                                     : 'border-stone-200 hover:border-stone-300'} disabled:opacity-60"
                                             >
                                                 <span class="block font-semibold text-stone-900">
@@ -1446,7 +1446,7 @@
                                                 onclick={() => selectScenario('silence')}
                                                 class="rounded-2xl border px-4 py-3 text-left text-sm transition {scenario ===
                                                 'silence'
-                                                    ? 'border-[#B3141F] bg-[#B3141F]/5 ring-1 ring-[#B3141F]'
+                                                    ? 'border-brand bg-brand/5 ring-1 ring-brand'
                                                     : 'border-stone-200 hover:border-stone-300'} disabled:opacity-60"
                                             >
                                                 <span class="block font-semibold text-stone-900">
@@ -1468,7 +1468,7 @@
                                                 onclick={() => selectScenario('contest')}
                                                 class="rounded-2xl border px-4 py-3 text-left text-sm transition {scenario ===
                                                 'contest'
-                                                    ? 'border-[#B3141F] bg-[#B3141F]/5 ring-1 ring-[#B3141F]'
+                                                    ? 'border-brand bg-brand/5 ring-1 ring-brand'
                                                     : 'border-stone-200 hover:border-stone-300'} disabled:opacity-60"
                                             >
                                                 <span class="block font-semibold text-stone-900">
@@ -1505,7 +1505,7 @@
                                                 bind:value={capInput}
                                                 oninput={onCapInput}
                                                 disabled={controlsLocked || busy !== null}
-                                                class="w-36 rounded-xl border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-900 focus:border-[#B3141F] focus:ring-[#B3141F] disabled:bg-stone-100"
+                                                class="w-36 rounded-xl border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-900 focus:border-brand focus:ring-brand disabled:bg-stone-100"
                                             />
                                             <span class="text-xs text-stone-600">
                                                 {t(
@@ -1522,7 +1522,7 @@
                                                 type="button"
                                                 onclick={startNegotiation}
                                                 disabled={busy !== null}
-                                                class="rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                                class="primary-button px-5 py-2.5 shadow-sm"
                                             >
                                                 {busy === 'negotiating'
                                                     ? t('Negotiating…', 'Negociando…')
@@ -1585,7 +1585,7 @@
                                                         class="mb-1 block text-[10px] font-bold uppercase tracking-wider {message.from ===
                                                         'buyer'
                                                             ? 'text-[#F2B84B]'
-                                                            : 'text-[#B3141F]'}"
+                                                            : 'text-brand'}"
                                                     >
                                                         {message.from === 'buyer'
                                                             ? t(
@@ -1742,11 +1742,11 @@
 
                             {#if outcome?.agreed && approvalReady && !deal && approval}
                                 <div
-                                    class="rounded-3xl border-2 border-[#B3141F]/30 bg-white p-6 shadow-sm"
+                                    class="rounded-3xl border-2 border-brand/30 bg-white p-6 shadow-sm"
                                 >
                                     <div class="flex items-center gap-2">
                                         <span
-                                            class="rounded-full bg-[#B3141F]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#B3141F]"
+                                            class="rounded-full bg-brand/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-brand"
                                         >
                                             {t(
                                                 'Owner approval required',
@@ -1813,7 +1813,7 @@
                                             type="button"
                                             onclick={approveDeal}
                                             disabled={busy !== null}
-                                            class="rounded-xl bg-[#B3141F] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                            class="primary-button px-5 py-3 shadow-sm"
                                         >
                                             {busy === 'approving'
                                                 ? t(
@@ -2062,7 +2062,7 @@
                                                     href="{explorerTx}/{deal.tx[item.key]}"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    class="block break-all text-sm font-medium text-[#B3141F] underline decoration-[#B3141F]/30 underline-offset-2 hover:decoration-[#B3141F]"
+                                                    class="block break-all text-sm font-medium text-brand underline decoration-brand/30 underline-offset-2 hover:decoration-brand"
                                                 >
                                                     {item.label} ↗
                                                 </a>
@@ -2149,7 +2149,7 @@
                                                     type="button"
                                                     onclick={confirmReceived}
                                                     disabled={busy !== null}
-                                                    class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                                    class="mt-3 primary-button px-5 py-2.5"
                                                 >
                                                     {busy === 'confirming'
                                                         ? t(
@@ -2265,7 +2265,7 @@
                                                     type="button"
                                                     onclick={contestDelivery}
                                                     disabled={busy !== null}
-                                                    class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                                    class="mt-3 primary-button px-5 py-2.5"
                                                 >
                                                     {busy === 'contesting'
                                                         ? t(
@@ -2324,7 +2324,7 @@
                                                     type="button"
                                                     onclick={proposeSplit}
                                                     disabled={busy !== null}
-                                                    class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                                    class="mt-3 primary-button px-5 py-2.5"
                                                 >
                                                     {busy === 'split-proposing'
                                                         ? t(
@@ -2351,7 +2351,7 @@
                                                     type="button"
                                                     onclick={acceptSplit}
                                                     disabled={busy !== null}
-                                                    class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                                    class="mt-3 primary-button px-5 py-2.5"
                                                 >
                                                     {busy === 'split-accepting'
                                                         ? t(
@@ -2424,7 +2424,7 @@
                                                     <button
                                                         type="button"
                                                         onclick={claimRefund}
-                                                        class="mt-3 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                                                        class="mt-3 primary-button px-5 py-2.5"
                                                     >
                                                         {t(
                                                             'Claim refund with guarantee',
@@ -2619,7 +2619,7 @@
                                                         href="{explorerTx}/{deal.tx[item.key]}"
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        class="block break-all text-sm font-medium text-[#B3141F] underline decoration-[#B3141F]/30 underline-offset-2 hover:decoration-[#B3141F]"
+                                                        class="block break-all text-sm font-medium text-brand underline decoration-brand/30 underline-offset-2 hover:decoration-brand"
                                                     >
                                                         {item.label} ↗
                                                     </a>
@@ -2651,7 +2651,7 @@
                                         href="{explorerContract}/{deal.contractId}"
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        class="break-all font-mono text-stone-700 underline hover:text-[#B3141F]"
+                                        class="break-all font-mono text-stone-700 underline hover:text-brand"
                                     >
                                         {deal.contractId}
                                     </a>

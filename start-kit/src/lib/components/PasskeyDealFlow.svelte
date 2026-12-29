@@ -535,7 +535,7 @@
                 <input
                     type="text"
                     bind:value={username}
-                    class="mt-1 block w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#B3141F] focus:ring-[#B3141F]"
+                    class="mt-1 block w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-brand focus:ring-brand"
                 />
             </label>
             <div class="mt-4 flex flex-wrap gap-2">
@@ -543,7 +543,7 @@
                     type="button"
                     onclick={createAccount}
                     disabled={busy !== null}
-                    class="rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                    class="primary-button px-5 py-2.5"
                 >
                     {t('Create account with passkey', 'Criar conta com passkey')}
                 </button>
@@ -559,7 +559,7 @@
                     type="button"
                     onclick={login}
                     disabled={busy !== null}
-                    class="rounded-xl border border-[#B3141F]/30 bg-white px-4 py-2.5 text-sm font-semibold text-[#B3141F] transition hover:bg-[#B3141F]/5 disabled:opacity-60"
+                    class="rounded-xl border border-brand/30 bg-white px-4 py-2.5 text-sm font-semibold text-brand transition hover:bg-brand/5 disabled:opacity-60"
                 >
                     {t('Log back in with passkey', 'Entrar novamente com passkey')}
                 </button>
@@ -640,7 +640,7 @@
                     !contractAddress ||
                     relayerConfigured === null ||
                     dealOpened}
-                class="mt-4 rounded-xl bg-[#B3141F] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#8F0F18] disabled:opacity-60"
+                class="mt-4 primary-button px-5 py-2.5"
             >
                 {busy === 'sign'
                     ? t('Waiting for the passkey…', 'Aguardando a passkey…')
@@ -671,7 +671,7 @@
                         href="{EXPLORER_TX}/{txHash}"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="font-medium text-[#B3141F] underline decoration-[#B3141F]/30 underline-offset-2 hover:decoration-[#B3141F]"
+                        class="font-medium text-brand underline decoration-brand/30 underline-offset-2 hover:decoration-brand"
                     >
                         {t('View on Stellar testnet', 'Ver na testnet Stellar')} ↗
                     </a>
