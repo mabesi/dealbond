@@ -4,8 +4,8 @@
  * assistant actions against the DealBond contract. Called by API routes and
  * maintenance cleanup.
  */
-import { createHash, randomUUID } from 'node:crypto';
-import { Address, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { randomUUID } from 'node:crypto';
+import { Keypair, nativeToScVal } from '@stellar/stellar-sdk';
 
 import { STORE_RULES, guaranteeXlm } from '#lib/dealbond/rules.js';
 import {
@@ -27,10 +27,17 @@ import {
     getContractId,
     xlmToStroops,
 } from './config.js';
+import {
+    CONTRACT_READ_RETRY_CODES,
+    addressScVal,
+    i128,
+    retryContractRead,
+    scBytes,
+    sha256Hex,
+    u64,
+} from './contract-helpers.js';
 import { canonicalDeal } from './negotiation.js';
 import {
-    CONTRACT_ERROR,
-    ContractCallError,
     fundDisposableAccount,
     invokeContract,
     readTokenBalance,
@@ -180,32 +187,6 @@ function parseDeadlineSeconds(value: unknown): number {
         );
     }
     return value;
-}
-
-function sha256Hex(text: string): string {
-    return createHash('sha256').update(text, 'utf8').digest('hex');
-}
-
-function bytes32(hex: string): Buffer {
-    const buf = Buffer.from(hex, 'hex');
-    if (buf.length !== 32) throw new Error('expected 32-byte hash');
-    return buf;
-}
-
-function u64(value: number | bigint) {
-    return nativeToScVal(BigInt(value), { type: 'u64' });
-}
-
-function i128(value: bigint) {
-    return nativeToScVal(value, { type: 'i128' });
-}
-
-function scBytes(hex: string) {
-    return xdr.ScVal.scvBytes(bytes32(hex));
-}
-
-function addressScVal(address: string) {
-    return new Address(address).toScVal();
 }
 
 export function effectiveStatus(
@@ -1315,28 +1296,14 @@ export async function ownerRefund(negotiationId: string): Promise<RealNegotiatio
     if (now <= deal.deadline + 1) {
         await new Promise((resolve) => setTimeout(resolve, (deal.deadline + 2 - now) * 1000));
     }
-    let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
     // Retry DeadlineNotPassed (6): ledger time can trail wall-clock time, so retrying is correct.
-    for (let attempt = 0; attempt < 8; attempt++) {
-        try {
-            result = await invokeContract({
-                method: 'claim_refund',
-                args: [u64(deal.contractDealId!)],
-                source: n.buyer,
-            });
-            break;
-        } catch (err) {
-            if (
-                err instanceof ContractCallError &&
-                err.contractCode === CONTRACT_ERROR.DEADLINE_NOT_PASSED &&
-                attempt < 7
-            ) {
-                await new Promise((resolve) => setTimeout(resolve, 2000));
-                continue;
-            }
-            throw err;
-        }
-    }
+    const result = await retryContractRead(CONTRACT_READ_RETRY_CODES.DEADLINE_NOT_PASSED, () =>
+        invokeContract({
+            method: 'claim_refund',
+            args: [u64(deal.contractDealId!)],
+            source: n.buyer,
+        }),
+    );
     if (!result) {
         throw new AssistantError(
             'SUBMIT_FAILED',
@@ -1389,28 +1356,14 @@ export async function ownerInspectionRelease(negotiationId: string): Promise<Rea
     if (now <= inspectionEndsAt + 1) {
         await new Promise((resolve) => setTimeout(resolve, (inspectionEndsAt + 2 - now) * 1000));
     }
-    let result: Awaited<ReturnType<typeof invokeContract>> | null = null;
     // Retry InspectionWindowOpen (11): ledger time can trail wall-clock time, so retrying is correct.
-    for (let attempt = 0; attempt < 8; attempt++) {
-        try {
-            result = await invokeContract({
-                method: 'claim_release_after_inspection',
-                args: [u64(deal.contractDealId!)],
-                source: n.buyer,
-            });
-            break;
-        } catch (err) {
-            if (
-                err instanceof ContractCallError &&
-                err.contractCode === CONTRACT_ERROR.INSPECTION_WINDOW_OPEN &&
-                attempt < 7
-            ) {
-                await new Promise((resolve) => setTimeout(resolve, 2000));
-                continue;
-            }
-            throw err;
-        }
-    }
+    const result = await retryContractRead(CONTRACT_READ_RETRY_CODES.INSPECTION_WINDOW_OPEN, () =>
+        invokeContract({
+            method: 'claim_release_after_inspection',
+            args: [u64(deal.contractDealId!)],
+            source: n.buyer,
+        }),
+    );
     if (!result) {
         throw new AssistantError(
             'SUBMIT_FAILED',
