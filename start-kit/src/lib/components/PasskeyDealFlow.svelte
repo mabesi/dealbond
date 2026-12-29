@@ -16,6 +16,7 @@
     import { browser } from '$app/env';
     import { rpc } from '#lib/stellar/rpc.js';
     import { isPt, t } from '#lib/i18n/lang.svelte.js';
+    import { STORE_RULES } from '#lib/dealbond/rules.js';
     import { translatePasskeyMessage, translateRelayerError } from '#lib/i18n/passkey.js';
     import {
         PASSKEY_DEAL_AMOUNT_XLM,
@@ -620,7 +621,7 @@
                     {t('Store guarantee', 'Garantia da loja')}
                 </dt>
                 <dd class="text-right text-stone-900">
-                    {PASSKEY_DEAL_GUARANTEE_XLM} XLM (20%)
+                    {PASSKEY_DEAL_GUARANTEE_XLM} XLM ({STORE_RULES.guaranteePercent}%)
                 </dd>
                 <dt class="font-semibold text-stone-500">{t('Contract', 'Contrato')}</dt>
                 <dd class="text-right font-mono text-xs break-all text-stone-900">
@@ -629,8 +630,8 @@
             </dl>
             <p class="mt-4 text-sm text-stone-600">
                 {t(
-                    'Read the summary first. Your device passkey signs exactly these terms: item, 10 XLM, store destination, deadline, inspection window and the 20% store guarantee.',
-                    'Leia o resumo primeiro. A passkey do seu dispositivo assina exatamente estes termos: item, 10 XLM, destino da loja, prazo, janela de inspeção e a garantia de 20% da loja.',
+                    `Read the summary first. Your device passkey signs exactly these terms: item, 10 XLM, store destination, deadline, inspection window and the ${STORE_RULES.guaranteePercent}% store guarantee.`,
+                    `Leia o resumo primeiro. A passkey do seu dispositivo assina exatamente estes termos: item, 10 XLM, destino da loja, prazo, janela de inspeção e a garantia de ${STORE_RULES.guaranteePercent}% da loja.`,
                 )}
             </p>
             <button

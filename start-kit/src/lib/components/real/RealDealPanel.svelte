@@ -291,7 +291,7 @@
                 return `Abertura da negociação de ${displayItem(n?.item ?? '')} com teto de gasto de ${price}.`;
             case 'store_joined':
                 if (n?.rules) {
-                    return `Entrou com as regras da loja: tabela ${n.rules.listPriceXlm.toFixed(2)} XLM, menor preço ${n.rules.floorPriceXlm.toFixed(2)} XLM, prazo máximo de entrega de ${formatDuration(n.rules.deliveryDeadlineSeconds)}, janela de inspeção de ${formatDuration(n.rules.inspectionWindowSeconds)} e garantia de 20%.`;
+                    return `Entrou com as regras da loja: tabela ${n.rules.listPriceXlm.toFixed(2)} XLM, menor preço ${n.rules.floorPriceXlm.toFixed(2)} XLM, prazo máximo de entrega de ${formatDuration(n.rules.deliveryDeadlineSeconds)}, janela de inspeção de ${formatDuration(n.rules.inspectionWindowSeconds)} e garantia de ${STORE_RULES.guaranteePercent}%.`;
                 }
                 return 'Entrou com as regras da loja.';
             case 'proposal':
@@ -657,7 +657,10 @@
                                 {t('after a timely receipt', 'após um recibo no prazo')}
                             </dd>
                             <dt class="text-stone-500">
-                                {t('Store guarantee (20%)', 'Garantia da loja (20%)')}
+                                {t(
+                                    `Store guarantee (${STORE_RULES.guaranteePercent}%)`,
+                                    `Garantia da loja (${STORE_RULES.guaranteePercent}%)`,
+                                )}
                             </dt>
                             <dd class="text-right font-bold text-stone-900">
                                 {d.guaranteeXlm.toFixed(2)} XLM
@@ -689,8 +692,8 @@
                                     )}).
                                 </p>
                                 <p>
-                                    O assistente da loja trava {d.guaranteeXlm.toFixed(2)} XLM (20%) como
-                                    garantia no mesmo escrow.
+                                    O assistente da loja trava {d.guaranteeXlm.toFixed(2)} XLM ({STORE_RULES.guaranteePercent}%)
+                                    como garantia no mesmo escrow.
                                 </p>
                                 <p>
                                     Se a loja registrar a entrega no prazo, você tem {formatDuration(
@@ -721,8 +724,8 @@
                                     )}).
                                 </p>
                                 <p>
-                                    The store assistant locks {d.guaranteeXlm.toFixed(2)} XLM (20%) as
-                                    a guarantee in the same escrow.
+                                    The store assistant locks {d.guaranteeXlm.toFixed(2)} XLM ({STORE_RULES.guaranteePercent}%)
+                                    as a guarantee in the same escrow.
                                 </p>
                                 <p>
                                     If the store records delivery on time, you have {formatDuration(
@@ -835,7 +838,7 @@
                                 )}
                             </dt>
                             <dd class="text-right font-semibold text-stone-900">
-                                {d.guaranteeXlm.toFixed(2)} XLM (20%)
+                                {d.guaranteeXlm.toFixed(2)} XLM ({STORE_RULES.guaranteePercent}%)
                             </dd>
                             <dt class="text-stone-500">{t('Deadline', 'Prazo')}</dt>
                             <dd class="text-right font-semibold text-stone-900">

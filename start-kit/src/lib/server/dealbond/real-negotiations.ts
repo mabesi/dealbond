@@ -470,10 +470,10 @@ export function joinNegotiation(
             422,
         );
     }
-    if (raw.guaranteePercent !== 20) {
+    if (raw.guaranteePercent !== STORE_RULES.guaranteePercent) {
         throw new AssistantError(
             'INVALID_STORE_RULES',
-            'rules.guaranteePercent must be 20: the store guarantee is fixed at 20% in the same contract.',
+            `rules.guaranteePercent must be ${STORE_RULES.guaranteePercent}: the store guarantee is fixed at ${STORE_RULES.guaranteePercent}% in the same contract.`,
             422,
         );
     }
@@ -499,13 +499,13 @@ export function joinNegotiation(
         listPriceXlm,
         floorPriceXlm,
         deliveryDeadlineSeconds: deadlineRaw,
-        guaranteePercent: 20,
+        guaranteePercent: STORE_RULES.guaranteePercent,
         inspectionWindowSeconds,
     };
     addConversationEvent(n, 'store_joined', 'store', assistant.name, {
         priceXlm: listPriceXlm,
         deadlineSeconds: deadlineRaw,
-        message: `Joined with store rules: list ${listPriceXlm} XLM, lowest ${floorPriceXlm} XLM, maximum delivery deadline ${deadlineRaw} seconds, ${inspectionWindowSeconds}-second inspection window, 20% guarantee.`,
+        message: `Joined with store rules: list ${listPriceXlm} XLM, lowest ${floorPriceXlm} XLM, maximum delivery deadline ${deadlineRaw} seconds, ${inspectionWindowSeconds}-second inspection window, ${STORE_RULES.guaranteePercent}% guarantee.`,
     });
     save(n);
     return toRealView(n);

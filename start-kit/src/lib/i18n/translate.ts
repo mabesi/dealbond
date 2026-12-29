@@ -71,7 +71,7 @@ export function localizedDemoMessages(
 
     messages.push({
         from: 'store',
-        text: `Assistente da loja: "${opening} XLM fica abaixo do meu menor preço, ${floor} XLM. Consigo fazer ${priceTxt} XLM, entregue dentro do prazo combinado, com a garantia de 20% travada na abertura."`,
+        text: `Assistente da loja: "${opening} XLM fica abaixo do meu menor preço, ${floor} XLM. Consigo fazer ${priceTxt} XLM, entregue dentro do prazo combinado, com a garantia de ${STORE_RULES.guaranteePercent}% travada na abertura."`,
     });
 
     if (price > cap) {
@@ -291,8 +291,7 @@ const REAL_ERRORS_PT: Record<string, string> = {
     ASSISTANT_NOT_FOUND: 'Assistente não encontrado.',
     INVALID_ITEM: 'O item deve ser um texto não vazio de até 120 caracteres.',
     INVALID_SPENDING_CAP: 'O teto de gasto deve ser um número positivo de até 10.000 XLM.',
-    INVALID_STORE_RULES:
-        'As regras da loja estão ausentes ou inválidas: list price, lowest price, prazo e garantia de 20% (janela de inspeção entre 1s e 7 dias).',
+    INVALID_STORE_RULES: `As regras da loja estão ausentes ou inválidas: list price, lowest price, prazo e garantia de ${STORE_RULES.guaranteePercent}% (janela de inspeção entre 1s e 7 dias).`,
     ALREADY_JOINED: 'Um assistente da loja já entrou nesta negociação.',
     INVALID_PROPOSAL: 'O preço proposto deve ser um número positivo.',
     INVALID_DEADLINE: 'O prazo deve ser um número inteiro de segundos entre 1 e 86400.',

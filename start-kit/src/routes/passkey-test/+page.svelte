@@ -39,6 +39,7 @@
         type PasskeyTestAction,
     } from '#lib/stellar/passkeyTest.js';
     import { canonicalPasskeyDeal } from '#lib/dealbond/passkey.js';
+    import { STORE_RULES } from '#lib/dealbond/rules.js';
     import artifacts from '../../../caatinga.artifacts.json';
 
     const DEALBOND_CONTRACT_ID = artifacts.networks.testnet.contracts.dealbond.contractId;
@@ -245,7 +246,7 @@
             status =
                 'Approval signed with the passkey and NOT submitted: no deal opened, ' +
                 'no funds moved. The signature binds the item, 10 XLM, the store ' +
-                'destination, the deadline, the inspection window and the 20% guarantee shown above.';
+                `destination, the deadline, the inspection window and the ${STORE_RULES.guaranteePercent}% guarantee shown above.`;
         });
     }
 
@@ -389,7 +390,8 @@
                     </dd>
                     <dt class="font-bold text-stone-600">Store guarantee</dt>
                     <dd class="text-stone-900">
-                        {GUARANTEE_XLM} XLM (20% of the amount, locked by the store)
+                        {GUARANTEE_XLM} XLM ({STORE_RULES.guaranteePercent}% of the amount, locked
+                        by the store)
                     </dd>
                     <dt class="font-bold text-stone-600">Contract</dt>
                     <dd class="break-all font-mono text-stone-900">{DEALBOND_CONTRACT_ID}</dd>

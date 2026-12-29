@@ -1,8 +1,4 @@
-import {
-    STORE_RULES,
-    guaranteeXlm,
-    type Scenario,
-} from '#lib/dealbond/rules.js';
+import { STORE_RULES, guaranteeXlm, type Scenario } from '#lib/dealbond/rules.js';
 
 export type ChatMessage = { from: 'buyer' | 'store'; text: string };
 
@@ -104,7 +100,7 @@ export function negotiate(capXlm: number, scenario: Scenario): NegotiationOutcom
     // 3. Store counters inside its declared floor.
     messages.push({
         from: 'store',
-        text: `Store assistant: "${xlm(openingOffer)} XLM is below my lowest price of ${xlm(STORE_RULES.floorPriceXlm)} XLM. I can do ${xlm(priceXlm)} XLM, delivered within the agreed deadline, with the 20% guarantee locked at opening."`,
+        text: `Store assistant: "${xlm(openingOffer)} XLM is below my lowest price of ${xlm(STORE_RULES.floorPriceXlm)} XLM. I can do ${xlm(priceXlm)} XLM, delivered within the agreed deadline, with the ${STORE_RULES.guaranteePercent}% guarantee locked at opening."`,
     });
 
     // 4. Buyer either accepts inside the cap or stops and asks the owner.

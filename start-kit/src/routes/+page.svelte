@@ -663,8 +663,8 @@
                     </p>
                     <p class="mt-1 max-w-3xl text-sm leading-relaxed text-stone-600">
                         {t(
-                            'Two AI assistants agree on a purchase. You approve a plain-language deal with delivery deadline, inspection window and 20% store guarantee. A timely receipt starts the inspection window: confirm inside it, contest the delivery with a reason, or stay silent (release to the store). A contest freezes automatic outcomes until both sides settle; with no timely receipt, the deadline refunds you plus the guarantee.',
-                            'Dois assistentes de IA combinam uma compra. Você aprova um acordo em linguagem simples com prazo de entrega, janela de inspeção e garantia de 20% da loja. Um recibo no prazo inicia a janela de inspeção: confirme dentro dela, conteste a entrega com um motivo ou fique em silêncio (liberação para a loja). Uma contestação congela os desfechos automáticos até os dois lados resolverem; sem recibo no prazo, o vencimento devolve seu valor mais a garantia.',
+                            `Two AI assistants agree on a purchase. You approve a plain-language deal with delivery deadline, inspection window and ${STORE_RULES.guaranteePercent}% store guarantee. A timely receipt starts the inspection window: confirm inside it, contest the delivery with a reason, or stay silent (release to the store). A contest freezes automatic outcomes until both sides settle; with no timely receipt, the deadline refunds you plus the guarantee.`,
+                            `Dois assistentes de IA combinam uma compra. Você aprova um acordo em linguagem simples com prazo de entrega, janela de inspeção e garantia de ${STORE_RULES.guaranteePercent}% da loja. Um recibo no prazo inicia a janela de inspeção: confirme dentro dela, conteste a entrega com um motivo ou fique em silêncio (liberação para a loja). Uma contestação congela os desfechos automáticos até os dois lados resolverem; sem recibo no prazo, o vencimento devolve seu valor mais a garantia.`,
                         )}
                     </p>
 
@@ -713,8 +713,8 @@
                                 </p>
                                 <p class="mt-1 text-xs text-stone-600">
                                     {t(
-                                        'Readable deal: item, price, deadline, 20% guarantee, destination.',
-                                        'Acordo legível: item, preço, prazo, garantia de 20%, destino.',
+                                        `Readable deal: item, price, deadline, ${STORE_RULES.guaranteePercent}% guarantee, destination.`,
+                                        `Acordo legível: item, preço, prazo, garantia de ${STORE_RULES.guaranteePercent}%, destino.`,
                                     )}
                                 </p>
                             </div>
@@ -737,8 +737,8 @@
                                 </p>
                                 <p class="mt-1 text-xs text-stone-600">
                                     {t(
-                                        "Your payment + the store's 20% guarantee, in one contract.",
-                                        'Seu pagamento + a garantia de 20% da loja, em um contrato.',
+                                        `Your payment + the store's ${STORE_RULES.guaranteePercent}% guarantee, in one contract.`,
+                                        `Seu pagamento + a garantia de ${STORE_RULES.guaranteePercent}% da loja, em um contrato.`,
                                     )}
                                 </p>
                             </div>
@@ -796,8 +796,8 @@
                                 <p class="mt-2 flex items-start gap-2 text-sm text-sky-900">
                                     <RotateCcw size={18} class="mt-0.5 flex-none text-sky-700" />
                                     {t(
-                                        "No timely receipt: you get your payment back plus the store's 20% guarantee.",
-                                        'Sem recibo no prazo: você recebe seu pagamento de volta mais a garantia de 20% da loja.',
+                                        `No timely receipt: you get your payment back plus the store's ${STORE_RULES.guaranteePercent}% guarantee.`,
+                                        `Sem recibo no prazo: você recebe seu pagamento de volta mais a garantia de ${STORE_RULES.guaranteePercent}% da loja.`,
                                     )}
                                 </p>
                             </div>
@@ -1258,7 +1258,12 @@
                                 </span>
                                 <span>
                                     {t('Buyer proposes a', 'O comprador propõe uma')}
-                                    <strong>{t('70/30 split', 'divisão 70/30')}</strong>{t(
+                                    <strong>
+                                        {t(
+                                            `${STORE_RULES.contestDemoBuyerShareBps / 100}/${100 - STORE_RULES.contestDemoBuyerShareBps / 100} split`,
+                                            `divisão ${STORE_RULES.contestDemoBuyerShareBps / 100}/${100 - STORE_RULES.contestDemoBuyerShareBps / 100}`,
+                                        )}
+                                    </strong>{t(
                                         '; store accepts the same split.',
                                         '; a loja aceita a mesma divisão.',
                                     )}
@@ -1435,8 +1440,8 @@
                                                 </span>
                                                 <span class="mt-1 block text-xs text-stone-600">
                                                     {t(
-                                                        "No delivery: you get the amount back plus the store's 20% guarantee.",
-                                                        'Sem entrega: você recebe o valor de volta mais a garantia de 20% da loja.',
+                                                        `No delivery: you get the amount back plus the store's ${STORE_RULES.guaranteePercent}% guarantee.`,
+                                                        `Sem entrega: você recebe o valor de volta mais a garantia de ${STORE_RULES.guaranteePercent}% da loja.`,
                                                     )}
                                                 </span>
                                             </button>
@@ -1479,8 +1484,8 @@
                                                 </span>
                                                 <span class="mt-1 block text-xs text-stone-600">
                                                     {t(
-                                                        'Buyer contests with a readable reason inside the inspection window; both sides agree a 70/30 split.',
-                                                        'O comprador contesta com um motivo legível dentro da janela de inspeção; os dois lados concordam com uma divisão 70/30.',
+                                                        `Buyer contests with a readable reason inside the inspection window; both sides agree a ${STORE_RULES.contestDemoBuyerShareBps / 100}/${100 - STORE_RULES.contestDemoBuyerShareBps / 100} split.`,
+                                                        `O comprador contesta com um motivo legível dentro da janela de inspeção; os dois lados concordam com uma divisão ${STORE_RULES.contestDemoBuyerShareBps / 100}/${100 - STORE_RULES.contestDemoBuyerShareBps / 100}.`,
                                                     )}
                                                 </span>
                                             </button>
@@ -1711,8 +1716,8 @@
                                     <dd class="text-right font-semibold text-stone-900">
                                         {STORE_RULES.contestDemoBuyerShareBps / 100}%
                                         {t(
-                                            'back to buyer · remainder + 20% guarantee to store',
-                                            'de volta ao comprador · restante + garantia de 20% para a loja',
+                                            `back to buyer · remainder + ${STORE_RULES.guaranteePercent}% guarantee to store`,
+                                            `de volta ao comprador · restante + garantia de ${STORE_RULES.guaranteePercent}% para a loja`,
                                         )}
                                     </dd>
                                 </dl>
@@ -1782,7 +1787,10 @@
                                             {approvalInspectionText}
                                         </dd>
                                         <dt class="text-stone-500">
-                                            {t('Store guarantee (20%)', 'Garantia da loja (20%)')}
+                                            {t(
+                                                `Store guarantee (${STORE_RULES.guaranteePercent}%)`,
+                                                `Garantia da loja (${STORE_RULES.guaranteePercent}%)`,
+                                            )}
                                         </dt>
                                         <dd class="text-right font-bold text-stone-900">
                                             {approval.guaranteeXlm} XLM
@@ -1919,7 +1927,7 @@
                                             )}
                                         </dt>
                                         <dd class="text-right font-semibold text-stone-900">
-                                            {deal.guaranteeXlm} XLM (20%)
+                                            {deal.guaranteeXlm} XLM ({STORE_RULES.guaranteePercent}%)
                                         </dd>
                                         <dt class="text-stone-500">{t('Deadline', 'Prazo')}</dt>
                                         <dd class="text-right font-semibold text-stone-900">
@@ -2316,8 +2324,8 @@
                                             {#if deal.splitBps === null}
                                                 <p class="mt-2 text-sm text-violet-900">
                                                     {t(
-                                                        'No split proposed yet. The buyer proposes 70% back to the buyer; the remainder plus the 20% guarantee go to the store.',
-                                                        'Nenhuma divisão proposta ainda. O comprador propõe 70% de volta para o comprador; o restante mais a garantia de 20% vão para a loja.',
+                                                        `No split proposed yet. The buyer proposes ${STORE_RULES.contestDemoBuyerShareBps / 100}% back to the buyer; the remainder plus the ${STORE_RULES.guaranteePercent}% guarantee go to the store.`,
+                                                        `Nenhuma divisão proposta ainda. O comprador propõe ${STORE_RULES.contestDemoBuyerShareBps / 100}% de volta para o comprador; o restante mais a garantia de ${STORE_RULES.guaranteePercent}% vão para a loja.`,
                                                     )}
                                                 </p>
                                                 <button
@@ -2332,8 +2340,8 @@
                                                               'Registrando a proposta de divisão…',
                                                           )
                                                         : t(
-                                                              'Buyer proposes 70/30 split',
-                                                              'Comprador propõe divisão 70/30',
+                                                              `Buyer proposes ${STORE_RULES.contestDemoBuyerShareBps / 100}/${100 - STORE_RULES.contestDemoBuyerShareBps / 100} split`,
+                                                              `Comprador propõe divisão ${STORE_RULES.contestDemoBuyerShareBps / 100}/${100 - STORE_RULES.contestDemoBuyerShareBps / 100}`,
                                                           )}
                                                 </button>
                                             {:else if deal.splitProposedBy === 'buyer'}
@@ -2359,8 +2367,8 @@
                                                               'Liquidando a divisão na testnet Stellar…',
                                                           )
                                                         : t(
-                                                              'Store accepts the 70/30 split',
-                                                              'Loja aceita a divisão 70/30',
+                                                              `Store accepts the ${STORE_RULES.contestDemoBuyerShareBps / 100}/${100 - STORE_RULES.contestDemoBuyerShareBps / 100} split`,
+                                                              `Loja aceita a divisão ${STORE_RULES.contestDemoBuyerShareBps / 100}/${100 - STORE_RULES.contestDemoBuyerShareBps / 100}`,
                                                           )}
                                                 </button>
                                             {/if}
@@ -2404,8 +2412,8 @@
                                                     <span class="font-mono text-base font-bold">
                                                         {formatClock(countdown)}
                                                     </span>{t(
-                                                        ". When it expires, the buyer's assistant claims the refund: your amount back plus the store's 20% guarantee.",
-                                                        '. Quando ele vence, o assistente do comprador pede o reembolso: seu valor de volta mais a garantia de 20% da loja.',
+                                                        `. When it expires, the buyer's assistant claims the refund: your amount back plus the store's ${STORE_RULES.guaranteePercent}% guarantee.`,
+                                                        `. Quando ele vence, o assistente do comprador pede o reembolso: seu valor de volta mais a garantia de ${STORE_RULES.guaranteePercent}% da loja.`,
                                                     )}
                                                 </p>
                                             {:else}
@@ -2416,8 +2424,8 @@
                                                               'Prazo vencido — pedindo seu reembolso com a garantia…',
                                                           )
                                                         : t(
-                                                              "Deadline passed. Claiming the refund returns your amount plus the store's 20% guarantee.",
-                                                              'Prazo vencido. Pedir o reembolso devolve seu valor mais a garantia de 20% da loja.',
+                                                              `Deadline passed. Claiming the refund returns your amount plus the store's ${STORE_RULES.guaranteePercent}% guarantee.`,
+                                                              `Prazo vencido. Pedir o reembolso devolve seu valor mais a garantia de ${STORE_RULES.guaranteePercent}% da loja.`,
                                                           )}
                                                 </p>
                                                 {#if !busy}
@@ -2656,8 +2664,8 @@
                                         {deal.contractId}
                                     </a>
                                     {t(
-                                        "— one DealBond contract holds both locks: DealEscrow (buyer's amount) and ResponseBond (store's 20% guarantee).",
-                                        '— um contrato DealBond guarda as duas travas: DealEscrow (valor do comprador) e ResponseBond (garantia de 20% da loja).',
+                                        `— one DealBond contract holds both locks: DealEscrow (buyer's amount) and ResponseBond (store's ${STORE_RULES.guaranteePercent}% guarantee).`,
+                                        `— um contrato DealBond guarda as duas travas: DealEscrow (valor do comprador) e ResponseBond (garantia de ${STORE_RULES.guaranteePercent}% da loja).`,
                                     )}
                                 </div>
                             {/if}
