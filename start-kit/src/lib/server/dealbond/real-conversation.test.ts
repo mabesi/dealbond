@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { AssistantRole } from '#lib/dealbond/real.js';
 import {
     acceptProposal,
     createNegotiation,
@@ -10,8 +11,16 @@ import {
 
 describe('full negotiation conversation', () => {
     it('records opening, rules, refusals, proposals and acceptance in order', () => {
-        const buyer = { id: 'buyer-conversation-test', name: 'Mia', role: 'buyer' };
-        const store = { id: 'store-conversation-test', name: 'Jimmy', role: 'store' };
+        const buyer: { id: string; name: string; role: AssistantRole } = {
+            id: 'buyer-conversation-test',
+            name: 'Mia',
+            role: 'buyer',
+        };
+        const store: { id: string; name: string; role: AssistantRole } = {
+            id: 'store-conversation-test',
+            name: 'Jimmy',
+            role: 'store',
+        };
 
         const opened = createNegotiation(buyer, {
             item: 'Tactile mechanical keyboard',
