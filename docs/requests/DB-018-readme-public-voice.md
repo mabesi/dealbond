@@ -1,11 +1,12 @@
-# DB-018 — README in public voice: justified prose, no backstage
+# DB-018 — README in public voice: justified prose, no backstage, licenses
 
 Status: ready to execute **after DB-017 lands**. DB-017 edits the same two
 files; running this block before it, or in parallel, creates conflicts.
 Rebase on the DB-017 result and keep every factual correction it made.
 
-Scope: `README.md` and `README.pt-BR.md` only. No code, no demo change,
-no deploy. The owner reviews and publishes.
+Scope: `README.md`, `README.pt-BR.md`, `LICENSE`, `NOTICE` (new) and
+`start-kit/LICENSE`. No code, no demo change, no deploy. The owner
+reviews and publishes.
 
 ## Why
 
@@ -81,6 +82,45 @@ traction language, no roadmap presented as done.
 - English README is the source; Portuguese mirrors it. Where the two
   disagree today, the verified fact wins in both.
 
+## 4. License correction (Apache-2.0 base × MIT project)
+
+Origin chain, verified in the repository: the base in `start-kit/` comes
+from the NearX Start Kit, itself derived from
+`stellar-template-sveltekit-passkeys` by ElliotFriend under Apache-2.0
+(declared in `start-kit/README.md`, original README preserved in
+`start-kit/docs/TEMPLATE-README.md`). DealBond's own code — contract,
+server, interface, i18n, tests — is MIT. The two licenses are compatible
+for joint distribution; the defect is declaration, not compatibility:
+the root MIT `LICENSE` currently reads as if the whole repository were
+MIT, including Apache-2.0 code that cannot be relicensed, and
+`start-kit/LICENSE` holds only the 13-line Apache application header,
+not the full license text Apache-2.0 requires to accompany distribution.
+
+Fix, without touching code:
+
+1. `start-kit/LICENSE`: replace with the **full text** of the Apache
+   License 2.0, keeping the "Copyright 2024 ElliotFriend" attribution
+   visible at the top or in the root `NOTICE` below.
+2. New root `NOTICE` file stating, in plain lines: DealBond, Copyright
+   (c) 2026 Plinio Mabesi, MIT License (see `LICENSE`); the base in
+   `start-kit/` is derived from the NearX Start Kit, itself derived from
+   stellar-template-sveltekit-passkeys, Copyright 2024 ElliotFriend,
+   Apache License 2.0 (see `start-kit/LICENSE`); files in `start-kit/`
+   that are DealBond's own work are MIT, inherited files remain
+   Apache-2.0.
+3. Root `LICENSE`: keep the MIT text byte-for-byte, and add one scope
+   line after it pointing out that `start-kit/` contains third-party
+   Apache-2.0 code detailed in `NOTICE`. Do not edit the MIT terms.
+4. Both READMEs: short closing "License" section (Portuguese:
+   "Licença") with the same separation in two or three sentences and
+   links to `LICENSE`, `NOTICE` and `start-kit/LICENSE`. This section is
+   essential public information, not backstage — it stays.
+5. Do not rename the package in `start-kit/package.json` in this block
+   and do not sweep inherited files adding modification marks; both are
+   recorded for a later code block. If an inherited file is touched for
+   another reason in this block, add a one-line "Modified for DealBond,
+   2026" note at its top.
+
 ## Acceptance
 
 - `grep -n "DB-" README.md README.pt-BR.md` returns nothing.
@@ -91,5 +131,9 @@ traction language, no roadmap presented as done.
 - Commands section copied verbatim from the verified instructions; if a
   command does not work from a clean clone, report it instead of editing
   around it.
+- `start-kit/LICENSE` contains the full Apache-2.0 text (terms and
+  conditions, warranty, liability), root `NOTICE` exists with both
+  attributions, MIT text in root `LICENSE` unchanged apart from the
+  added scope line, and both READMEs link the three files.
 - Report back: sections removed/rewritten, final line counts, commit
   hash. Do not deploy; the owner reviews and publishes.
