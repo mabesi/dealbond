@@ -1,8 +1,12 @@
 # DB-018 — README in public voice: justified prose, no backstage, licenses
 
-Status: ready to execute **after DB-017 lands**. DB-017 edits the same two
-files; running this block before it, or in parallel, creates conflicts.
-Rebase on the DB-017 result and keep every factual correction it made.
+Status: done (2026-12-28)
+
+## Claims
+
+- 2026-12-28 — Implemented, tested and recorded by the implementation agent; see [`docs/changes/DB-018-readme-public-voice.md`](../changes/DB-018-readme-public-voice.md). No code, demo or production publication change; VPS, DNS, Caddy, Hostinger and the public demo were not touched.
+
+Rebased on the DB-017 result and kept every factual correction it made.
 
 Scope: `README.md`, `README.pt-BR.md`, `LICENSE`, `NOTICE` (new) and
 `start-kit/LICENSE`. No code, no demo change, no deploy. The owner

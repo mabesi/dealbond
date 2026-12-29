@@ -1,0 +1,11 @@
+DealBond
+Copyright (c) 2026 Plinio Mabesi
+Licensed under the MIT License; see LICENSE.
+
+The base in start-kit/ is derived from the NearX Start Kit, itself derived
+from stellar-template-sveltekit-passkeys, Copyright 2024 ElliotFriend,
+licensed under the Apache License, Version 2.0; see start-kit/LICENSE.
+
+Files in start-kit/ that are DealBond's own work are licensed under the MIT
+License. Inherited files in start-kit/ remain under the Apache License, Version
+2.0.
